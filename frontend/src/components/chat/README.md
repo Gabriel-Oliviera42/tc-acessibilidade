@@ -1,4 +1,20 @@
-# Arquitetura do Chat IA
+# Arquitetura do Chat IA — PROPOSTA, ainda NAO implementada
+
+> **Status (2026-08-29):** este documento descreve uma refatoracao **planejada** do chat, nao o
+> codigo atual. Nenhum dos arquivos citados abaixo existe hoje — `components/chat/ChatWidget.jsx`,
+> `ChatPanel.jsx`, `ChatHeader.jsx`, `ChatMessageList.jsx`, `ChatMessage.jsx`, `ChatComposer.jsx`,
+> `hooks/useChat.js` e `services/chatService.js` nunca foram criados. As bibliotecas Motion,
+> `react-textarea-autosize` e `@phosphor-icons/react` tambem nao estao instaladas.
+>
+> **Como o chat funciona de verdade hoje:** um unico componente,
+> `frontend/src/components/ChatWidget.jsx` (157 linhas), recebendo todo o estado por props
+> direto do `App.jsx`, que fala com o backend via `axios.post('/chat')`.
+>
+> O conteudo abaixo continua valendo como **desenho de destino** caso o chat cresca a ponto de
+> justificar a separacao. Nao trate nada aqui como descricao do codigo existente.
+
+---
+
 
 ## Fluxo de Comunicação
 

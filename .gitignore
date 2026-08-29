@@ -3,11 +3,19 @@ node_modules/
 __pycache__/
 venv/
 env/
+.venv/
 docs/
 
 # Arquivos de ambiente com senhas e chaves de API (NUNCA suba isso!)
+# Obs: o padrao abaixo casa apenas com o arquivo ".env" exato.
+# O "backend/.env.example" (modelo sem segredos) continua versionado de proposito.
 .env
-a
+
+# Cache de ferramentas de teste
+.pytest_cache/
+.coverage
+htmlcov/
+
 # Lixos do sistema operacional
 .DS_Store
 Thumbs.db

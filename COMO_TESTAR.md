@@ -1,0 +1,218 @@
+# Como testar as melhorias no seu PC
+
+Este arquivo existe para responder uma pergunta: **como ter certeza, antes de mandar para o
+servidor da faculdade, de que a mudança não quebrou nada?**
+
+---
+
+## Como o trabalho é entregue
+
+Nada é feito direto na `main`. Cada etapa do `PLANO_MELHORIAS.md` vira uma branch própria:
+
+```text
+main                                  <- sempre o que está funcionando
+ └── melhorias/etapa-0-rede-de-seguranca
+ └── melhorias/etapa-1-seguranca
+ └── melhorias/etapa-2-estabilidade
+     ...
+```
+
+O ciclo de cada etapa:
+
+1. eu crio a branch e faço a mudança;
+2. eu rodo as verificações e te digo exatamente o que mudou e o que verificar;
+3. **você roda o comando de verificação no seu PC**;
+4. só depois de você aprovar, a branch entra na `main`;
+5. só depois disso o servidor recebe qualquer coisa.
+
+Se algo der errado em qualquer ponto, `git checkout main` te devolve na hora à versão que
+funcionava.
+
+---
+
+## Camada 1 — verificação de código (funciona hoje, sem instalar nada)
+
+Um comando só, na raiz do projeto:
+
+```bash
+powershell -ExecutionPolicy Bypass -File scripts\verificar.ps1
+```
+
+Ele prepara o ambiente sozinho e roda, em sequência: checagem de Python/Node → ambiente virtual
+do backend → dependências → **66 testes do backend** → dependências do frontend → **eslint** →
+**build de produção do frontend**.
+
+No fim aparece `TUDO CERTO` ou a lista do que falhou, cada falha com uma dica do que fazer.
+O código de saída é 0 quando passa e 1 quando falha.
+
+Em execuções seguidas, quando nada de dependência mudou, dá para pular a parte lenta:
+
+```bash
+powershell -ExecutionPolicy Bypass -File scripts\verificar.ps1 -PularInstalacao
+```
+
+**O que esta camada pega:** teste quebrado, import errado, erro de sintaxe, lint, build
+quebrado, e qualquer mudança acidental nos valores congelados (timeout de 45s, recursos
+bloqueados) ou no contrato entre backend e frontend.
+
+**O que ela NÃO pega:** a aplicação rodando de verdade — fila, Redis, Playwright abrindo
+Chromium, Nginx, os containers conversando entre si.
+
+---
+
+## Camada 2 — aplicação rodando de verdade (precisa de Docker)
+
+Esta é a camada que responde "vai funcionar no servidor?", porque o servidor roda exatamente
+o mesmo `docker-compose.yml`.
+
+### Situação atual da sua máquina (verificado em 2026-08-29)
+
+| Item | Estado |
+|------|--------|
+| Docker Desktop | **não instalado** |
+| WSL | **quebrado** — `wsl --status` responde "Classe não registrada" |
+| Virtualização na BIOS | ligada |
+| Espaço livre em C: | 117 GB |
+| CPUs lógicas | 12 |
+| Memória RAM | **7,8 GB — é o ponto apertado** |
+| `backend/.env` | **não existe** |
+
+### Passo 1 — consertar o WSL
+
+Num PowerShell **como Administrador**:
+
+```bash
+wsl --install
+```
+
+Reinicie o computador quando ele pedir. Depois confira:
+
+```bash
+wsl --status
+```
+
+Se continuar dando erro, o Docker Desktop também sabe funcionar com Hyper-V no lugar do WSL2 —
+essa opção aparece durante a instalação dele.
+
+### Passo 2 — limitar a memória do WSL antes de instalar o Docker
+
+Com 7,8 GB de RAM total, o WSL2 pega metade por padrão e o resto do Windows sofre. Crie o
+arquivo `C:\Users\gabri\.wslconfig` com:
+
+```text
+[wsl2]
+memory=4GB
+processors=4
+swap=2GB
+```
+
+Isso não é frescura: o worker abre um Chromium por análise, e `--concurrency=2` significa
+até dois Chromium ao mesmo tempo.
+
+### Passo 3 — instalar o Docker Desktop
+
+```bash
+winget install --id Docker.DockerDesktop -e
+```
+
+Depois abra o Docker Desktop uma vez e espere ficar "Engine running".
+
+### Passo 4 — criar o `backend/.env`
+
+**Isso é obrigatório.** O `docker-compose.yml` aponta para `./backend/.env` e o Compose se
+recusa a subir se o arquivo não existir. Hoje ele não existe na sua máquina.
+
+```bash
+copy backend\.env.example backend\.env
+```
+
+Boa notícia: **você pode deixar `MONGO_URI` e `GEMINI_API_KEY` vazias para testar localmente.**
+O sistema foi feito para aguentar isso e os testes confirmam:
+
+- análise de acessibilidade: **funciona normalmente** (é o núcleo do produto);
+- histórico e cache: desligados, com aviso no log;
+- chat com IA: responde uma mensagem de erro amigável em vez de quebrar.
+
+Se quiser testar o chat também, aí sim precisa colocar sua chave do Gemini.
+
+> Nunca faça commit do `backend/.env`. Ele está no `.gitignore`, mas vale saber por quê.
+
+### Passo 5 — subir tudo
+
+```bash
+docker compose up --build
+```
+
+Espere as linhas de log do `worker` e do `backend` pararem de rolar. Abra:
+
+```text
+http://localhost:8081
+```
+
+É o mesmo endereço/porta do servidor da faculdade, servido pelo mesmo Nginx.
+
+### Passo 6 — testar de ponta a ponta
+
+Analise um site leve primeiro, para conferir o caminho feliz:
+
+```text
+https://example.com
+```
+
+Depois teste os casos ruins, que são o que o `AGENTS.md` manda cuidar:
+
+| O que digitar | O que deve acontecer |
+|---------------|----------------------|
+| `example.com` (sem `https://`) | o frontend completa sozinho e analisa |
+| `https://` | erro amigável de URL incompleta |
+| `https://site-que-nao-existe-mesmo-123.com` | erro amigável, sem tela branca |
+| um site pesado | ou completa, ou dá timeout com mensagem clara |
+
+### Passo 7 — derrubar
+
+```bash
+docker compose down
+```
+
+---
+
+## Enquanto o Docker não estiver pronto
+
+A Camada 1 sozinha já cobre com segurança as etapas 0, 1, 3.2, 5 e 6 do plano — são mudanças
+em código que os testes e o build conseguem verificar.
+
+As etapas que **realmente precisam** da Camada 2 antes de ir para o servidor são:
+
+- **Etapa 2** (estabilidade: limites de tempo do Celery, Redis fora do ar, fork do PyMongo) —
+  são problemas que só aparecem com a fila rodando de verdade;
+- **Etapa 4** (build de produção, Nginx) — muda a forma como a aplicação é servida.
+
+Ou seja: dá para avançar bastante antes de precisar do Docker, mas não dá para fechar o plano
+sem ele.
+
+---
+
+## Comandos soltos, se precisar
+
+```bash
+cd backend; .venv\Scripts\python.exe -m pytest
+```
+
+```bash
+cd backend; .venv\Scripts\python.exe -m pytest -v tests\test_validacao_url.py
+```
+
+```bash
+cd frontend; npm run lint
+```
+
+```bash
+cd frontend; npm run build
+```
+
+```bash
+cd frontend; npm audit
+```
+
+> Observação de Windows: no PowerShell use `;` para separar comandos. O `&&` do Linux **não
+> funciona** no PowerShell 5.1 e dá erro de sintaxe.

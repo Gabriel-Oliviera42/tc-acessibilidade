@@ -1,0 +1,12 @@
+# Dependencias usadas SOMENTE para desenvolvimento e testes.
+# Nao entram na imagem Docker de producao.
+#
+# Instalacao local (Windows, sem Docker):
+#   cd backend
+#   python -m venv .venv
+#   .venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-dev.txt
+#
+# Rodar os testes:
+#   .venv\Scripts\python.exe -m pytest
+
+pytest==9.1.1
