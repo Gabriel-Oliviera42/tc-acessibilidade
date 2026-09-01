@@ -27,7 +27,7 @@ O projeto deve ser tratado como produto de TCC e portfolio pessoal. A meta nao e
 - Escopo principal: acessibilidade.
 - Usuario principal inicial: estudantes que estao comecando a criar sites.
 - O sistema tambem deve parecer profissional para professor, banca e portfolio.
-- A IA e funcionalidade principal, nao apenas detalhe extra.
+- A IA e funcionalidade secundaria (o nucleo do produto e a analise via AxeCore), mas deve ser mantida e cuidada — o dono do projeto gosta dela e a considera um diferencial legal do produto.
 - Frontend sera totalmente redesenhado depois, em fase propria.
 - Exportacao de relatorio nao e prioridade agora.
 - Historico do MongoDB nao precisa aparecer no frontend por enquanto.

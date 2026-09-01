@@ -152,6 +152,8 @@ Motivo do nome AcessiLab:
 - não limita totalmente o crescimento futuro;
 - pode ser usado no frontend como nome de produto.
 
+**Atualização**: o nome **AcessiLab já está em produção** — é o título exibido no frontend (`<title>AcessiLab</title>`), confirmado em `http://129.121.43.216:8081/`. Na prática, essa decisão já saiu do "provisório" e virou o nome real do produto, mesmo sem uma declaração formal de nome definitivo em algum documento.
+
 Outras ideias já consideradas:
 
 - TC Acessibilidade;
@@ -2154,11 +2156,12 @@ No contexto atual de TCC e ambiente controlado, isso pode não ser prioridade im
 
 ### Frontend
 
-1. Nome visual final será AcessiLab?
+1. ~~Nome visual final será AcessiLab?~~ **Resolvida**: sim, já está em produção como `<title>AcessiLab</title>`.
 2. O relatório deve ocupar tela inteira ou dividir com chat?
 3. Como mostrar WCAG sem poluir?
 4. Como mostrar screenshot futura?
 5. Quais animações realmente ajudam?
+6. Modo escuro: toggle no `AppHeader`, classe `dark` do Tailwind + `localStorage`, default por `prefers-color-scheme`. Ideia aprovada em conversa, ainda não implementada — ver seção 56.
 
 ### IA
 
@@ -2166,6 +2169,9 @@ No contexto atual de TCC e ambiente controlado, isso pode não ser prioridade im
 2. O cache por mensagem exata continua?
 3. Quando separar provider Gemini?
 4. Grok/xAI será necessário mesmo?
+5. ~~Em aberto: IA é "funcionalidade principal" ou "só um toquezinho"?~~ **Resolvida**: é funcionalidade secundária — o núcleo do produto é a análise via AxeCore — mas o dono do projeto quer mantê-la e cuidar dela porque a considera um diferencial legal do produto. `AGENTS.md` foi corrigido para refletir isso (antes dizia o contrário). Isso reforça que a ideia de fallback dinâmico de modelo (item 6 abaixo) vale a pena: é barato de manter e evita que esse diferencial simplesmente pare de funcionar sem aviso.
+6. **Robustez de fallback de modelo**: hoje `MODELOS_PERMITIDOS` é uma lista fixa vinda de `GEMINI_MODELOS` no `.env`; se o Google descontinuar todos os modelos da lista, a IA para até alguém editar o `.env` manualmente. Ideia discutida (não implementada): se todos os modelos configurados falharem, consultar `client.models.list()` da API Gemini como último recurso, logando aviso. Ver seção 56.
+7. **Rejeitado**: permitir que o usuário final traga a própria chave de API (BYOK), ou um painel admin para trocar a chave sem redeploy. O dono do projeto avaliou e decidiu que nenhuma das duas opções seria eficiente para o caso de uso — não resurgir essa sugestão a menos que ele traga de novo.
 
 ### Dados
 
@@ -2249,3 +2255,132 @@ O objetivo é conseguir explicar, manter, demonstrar e evoluir.
 ```
 
 Por isso, cada alteração precisa ter motivo, teste e commit claro.
+
+---
+
+## 53. Fluxo de Trabalho Multi-Chat
+
+A partir de agosto de 2026, o dono do projeto passou a dividir o trabalho em múltiplas conversas separadas dentro desta mesma pasta de projeto:
+
+```text
+1. Chat de entendimento — só leitura, discussão e documentação. Não implementa nada.
+2. Chat de documentação — produz os documentos acadêmicos (seção 54).
+3. Chat de melhorias — implementa o backlog técnico (seção 56).
+4. Chat do aplicativo — app mobile complementar, escopo ainda não definido.
+```
+
+Cada chat novo, mesmo sem herdar a conversa anterior, tem acesso a este arquivo e ao restante do repositório. Por isso, este documento deve continuar sendo tratado como a fonte principal de verdade entre chats: qualquer decisão, descoberta ou mudança de rumo relevante deve ser registrada aqui, não deixada apenas na conversa.
+
+---
+
+## 54. Documentos Acadêmicos do TCC
+
+São três entregáveis acadêmicos distintos, cada um com formatação própria:
+
+```text
+1. Artigo para a revista da faculdade (prioridade/primeiro).
+2. O TCC em si (monografia completa).
+3. Apresentação (slides para a banca) — deixada explicitamente para depois; dono do projeto não está preocupado com isso agora.
+```
+
+### 54.1 Artigo — `Template_Revista_Unifenas.doc`
+
+Estrutura mais enxuta que o TCC:
+
+```text
+Palavras-chave (3-6, termos DeCS para área de saúde) + Keywords (inglês)
+1 Introdução
+2 Metodologia
+3 Resultados e Discussão
+4 Conclusão
+Referências
+```
+
+Regras específicas:
+
+- **Citação em estilo Vancouver** (numerado) — diferente do ABNT usado no TCC. As duas listas de referência precisam ser formatadas separadamente, mesmo citando as mesmas fontes.
+- Máximo de 5 tabelas/figuras no total, enviadas em arquivo separado (não embutidas no texto), com indicação de onde entram.
+- Imagens em no mínimo 300 DPI, formato JPG/PNG/TIF.
+- Fonte da figura em tamanho 9, alinhada à esquerda, logo abaixo da ilustração.
+
+**Resolvido (nova checagem em 2026-08-18, direto no XML do .docx convertido)**: não há folha de rosto/autores perdida na conversão — o corpo do documento realmente começa em "RESUMO", sem título/autor/afiliação escritos no arquivo. O `styles.xml` ainda tem estilos herdados de um template IEEE original (`papertitle`, `Author`, `Affiliation`, `papersubtitle`, `sponsors`), mas nenhum é usado em nenhum parágrafo do corpo — são resíduo do template-base, não uma seção esperada e perdida. Confirmado também: página A4, margens de 2 cm em todos os lados, fonte padrão Times New Roman, **uma única coluna** (sem layout de duas colunas apesar da herança IEEE), sem cabeçalho/rodapé. O template não declara um limite explícito de número de páginas em nenhum lugar do texto.
+
+Conclusão prática: título, autores, afiliação e orientador provavelmente são inseridos separadamente (ex.: em um portal de submissão da revista), não dentro do próprio .doc — vale confirmar isso com o dono do projeto ou a coordenação antes de fechar o arquivo final, mas não é mais um bloqueio para começar a escrever o corpo do artigo.
+
+### 54.1.1 Avaliação de prontidão para escrever o artigo (2026-08-18)
+
+O dono do projeto perguntou se já dá para produzir o artigo (~10 páginas). Avaliação:
+
+- **Introdução**: pronta para rascunhar — a IC (seção 54.3) já cobre fundamentação teórica reaproveitável (acessibilidade, WCAG, ferramentas como WAVE/Axe/Lighthouse) e o `contexto.md` documenta bem a motivação/objetivo do projeto.
+- **Metodologia**: pronta para rascunhar — a arquitetura (FastAPI, Celery/Redis, Playwright, AxeCore, MongoDB, Gemini) está bem documentada nas seções 8-21 e 51.
+- **Resultados e Discussão — não está pronta**: não existem ainda dados empíricos reais. A seção 41 mostra que o site "problemático" de teste ainda **não foi escolhido** e a seção 42 (critério de conclusão da sprint) ainda não foi cumprida. A seção 50 (Dados, pergunta 1) mostra que "quais métricas entram no TCC" continua em aberto. Sem isso, o artigo fica sem a parte que normalmente sustenta mais páginas de um artigo científico (achados concretos, tabelas/figuras com violações WCAG encontradas, discussão comparada à literatura).
+- **10 páginas**: fisicamente plausível no formato do template (A4, 1 coluna, sem limite declarado) — artigos Vancouver nesse formato costumam ficar entre 4 e 12 páginas — mas só chega a 10 com conteúdo real na seção de Resultados; sem dados reais, o texto tende a ficar mais curto (5-7 páginas) ou artificialmente inflado.
+- **Recomendação**: antes de escrever a seção 3, rodar o AcessiLab (produção em `http://129.121.43.216:8081/`) contra os sites de teste da seção 41 (fácil/médio + escolher um problemático) e registrar os achados reais (categorias de violação, contagem, exemplos, prints) para servir de base aos Resultados. Claude não deve inventar dados de resultado para um artigo acadêmico — precisa vir de execução real do sistema.
+
+### 54.1.2 ESTADO FINAL dos documentos (2026-08-19)
+
+> Esta seção substitui os relatos incrementais das rodadas anteriores (rascunho, expansões, comparação com WAVE).
+> Os três documentos estão **finalizados e sem placeholders**.
+
+**Arquivos entregues:**
+
+| Arquivo | Páginas | Conteúdo |
+|---|---|---|
+| `academico/revista/artigo-revista-v1-primeira-versao.docx` | 5 | Versão concisa: mesma pesquisa, discussão enxuta, sem comparação com WAVE |
+| `academico/revista/artigo-revista-10-paginas.docx` | 10 | Versão completa: + comparação com WAVE, princípios POUR, demos da IA, limitações, ética, reprodutibilidade |
+| `academico/tc/TC_AcessiLab.docx` | 30 | Monográfico ABNT completo |
+| `academico/revista/figura-1-arquitetura.png` | — | Figura 1 (300 DPI), arquivo separado conforme o template exige |
+
+Os números dos três documentos vêm de um único módulo compartilhado (`dados_acessilab.py`, no scratchpad da sessão), o que impede divergência entre eles.
+
+**Amostra final: 15 tentativas, 13 concluídas, 276 elementos** (40 críticos, 136 sérios, 76 moderados, 24 menores), em 6 categorias: controle, educação/pesquisa, conhecimento/desenvolvimento, mídia/redes, governo/saúde pública, comércio/finanças.
+
+**Decisão importante — sites da UNIFENAS removidos.** O dono do projeto avaliou que citar `unifenas.br` e `clicfree.computacaounifenas.com.br` soava como crítica à própria instituição e pediu a remoção. Ambos saíram da amostra. Em substituição foram rodados 4 sites novos, e os achados ficaram **mais fortes** que os removidos:
+
+- **www5.usp.br** — 100 elementos, 86 sérios (quase todos `color-contrast`). É o pior caso da amostra e o WAVE concorda (AIM Score 2,5/10, 68 erros de contraste). Vantagem metodológica: é instituição terceira, evita auto-avaliação.
+- **Achado sistêmico do VLibras** — o widget oficial de tradução para Libras do governo federal apresenta as **mesmas 2 violações críticas de `image-alt`** em 3 portais independentes (Min. Saúde, Fiocruz, Gov-SP). Como é distribuído centralizadamente, a falha se replica em todo site que o adota. **O WAVE não detecta essas violações** (score 6,6 no Min. Saúde, sem erro de alt; "VLibras" nem aparece no relatório dele) — provavelmente porque o widget é injetado via JavaScript e só o AcessiLab, usando Playwright com navegador real, enxerga o DOM renderizado. Isso virou uma **validação empírica de uma decisão de arquitetura do projeto**.
+- **itau.com.br** (bloqueio anti-bot) e **uol.com.br** (timeout real de 45s) finalmente satisfazem o critério de "site problemático" da seção 41, que nunca tinha sido observado de verdade.
+
+**Palavras-chave DeCS — resolvido.** Verifiquei em `decs.bvsalud.org` (o Bash não tem internet, mas a ferramenta de browser tem). Descritores oficiais confirmados: e-Acessibilidade / e-Accessibility; Pessoas com Deficiência / Persons with Disabilities; Tecnologia Assistiva / **Self-Help Devices** (atenção: não é tradução literal); Desenho Universal / Universal Design; Inteligência Artificial / Artificial Intelligence; Inclusão Social / Social Inclusion. São 6 — o máximo permitido. "Auditoria Automatizada" foi confirmado como **não existente** no DeCS e removido.
+
+**Preenchido no TC:** titulação `Prof. Me. Celso de Ávila Ramos`; agradecimentos reais (orientador + prof. Marcos Alberto Carvalho + profs. Jaqueline e Camila + instituição); epígrafe com a definição de acessibilidade web do W3C (citação verificada, já presente na IC do autor e nas referências); dedicatória removida a pedido do autor; folha de aprovação com linhas de assinatura (banca só é definida perto da defesa).
+
+**Demonstrações da IA no artigo longo:** duas respostas reais capturadas, ambas tecnicamente corretas — uma sobre o VLibras (cita WCAG 1.1.1 e infere a função do widget só pela URL, sugerindo alt="Ícone do VLibras para ativar o assistente de tradução em Libras") e outra sobre contraste na USP (cita o limiar 4,5:1 e recomenda CSS externo em vez de inline). O artigo longo inclui também uma seção crítica sobre os riscos de usar LLM nesse contexto (risco de alt-text especulativo em imagens de conteúdo), e explicita que a IA não classifica violações — isso é exclusivo do AxeCore, determinístico e auditável.
+
+**Finalizado em 2026-08-26.** Preenchidos: e-mail `gabriel.lourenco@aluno.unifenas.br` nos dois artigos; nomes completos nos agradecimentos (**Jaqueline Carvalho** e **Camila Bastos**; o prof. **Marcos Alberto Carvalho nao e coordenador** - nem do TC nem do curso, e so um professor que o autor gosta, e o texto foi ajustado para nao afirmar cargo nenhum).
+
+**Screenshots resolvidos sem depender do usuario.** A ferramenta de screenshot do browser continua falhando (painel nao renderiza do lado do usuario), mas ha um caminho que funciona: a pagina consegue carregar scripts externos, entao da pra injetar **html2canvas** via `javascript_tool`, capturar as telas e disparar `<a download>`. Os arquivos caem em `C:\Users\gabri\Downloads` com **nomes aleatorios `.tmp`** (nao com o nome do download) - identifiquei cada um por dimensao via Pillow e converti para PNG. Isso evita trafegar base64 pelo contexto, que custaria ~50k tokens. Vale reusar essa tecnica.
+- Artefato conhecido: html2canvas renderiza `<code>` inline com sobreposicao de texto. Solucao: neutralizar temporariamente `background/padding/display` dos `code, kbd, samp, pre` antes de capturar.
+
+**Figuras do TC:** 5 figuras agora **embutidas** no documento (arquitetura + 4 telas). No artigo da revista a Figura 1 continua **separada**, porque o template exige isso.
+
+**Entregaveis finais em `academico/`:** `LEIA-ME.md` (indice explicativo), `revista/` (2 artigos em .docx + .pdf + figura separada), `tc/` (TC em .docx + .pdf + pasta `figuras/`). PDFs gerados porque o autor le no onibus.
+
+**Restam apenas 2 itens externos:** nomes dos membros da banca (so definidos perto da defesa; hoje ha linhas de assinatura "Examinador(a)") e o mes da defesa. Mais a acao manual de atualizar o Sumario no Word.
+
+## 55. Como o Sistema Foi Descrito Pelo Próprio Autor
+
+Registro da explicação do dono do projeto sobre a origem e o funcionamento do sistema, em suas próprias palavras (parafraseado), para preservar o contexto de decisão:
+
+- A ideia partiu de tentar reproduzir o **WAVE** (ferramenta da WebAIM), adicionando bastante coisa além disso.
+- Playwright carrega a página e o HTML resultante é processado pelo AxeCore.
+- Banco de dados guarda o histórico de uso do site e funciona como cache para a IA.
+- A IA é tratada pelo autor como um complemento ("um toquezinho"), não como o núcleo do produto — ver questão em aberto na seção 50 (IA, item 5).
+- A fila de tarefas (Celery + Redis) foi mencionada sem o autor lembrar o nome exato da tecnologia — confirmado no código como Celery (fila) + Redis (broker/backend de resultado).
+- Hospedagem: servidor da faculdade, acesso via SSH com credenciais fornecidas pelo professor orientador. **Nunca registrar a senha ou detalhes de credencial neste arquivo.**
+- Site em produção confirmado ativo em `http://129.121.43.216:8081/`, já com a marca AcessiLab.
+
+---
+
+## 56. Backlog de Melhorias Discutido (para o chat de melhorias)
+
+Ideias levantadas em conversa, aprovadas para entrar no backlog, mas **não implementadas ainda** — implementação fica para o chat dedicado (seção 53):
+
+1. **Robustez de fallback de IA**: manter a lista de `GEMINI_MODELOS` do `.env` como caminho rápido; se todos falharem (404/503), consultar `client.models.list()` da API Gemini dinamicamente como último recurso, logando aviso para o desenvolvedor atualizar o `.env`. Risco baixo — só ativa quando o caminho normal já falhou por completo.
+2. **Modo escuro**: toggle no `AppHeader`, classe `dark` do Tailwind, persistência em `localStorage`, default por `prefers-color-scheme`. Sem mudanças de backend.
+3. **Status de progresso mais granular** (observação, não pedido formal ainda): `tasks.py` hoje só emite 3 etapas (preparando/executando/finalizando); a visão original da seção 23 imaginava etapas mais específicas (carregando_pagina, executando_axe, etc.). Avaliar se vale a pena no chat de melhorias.
+
+Ideias descartadas — não sugerir de novo a menos que o dono do projeto traga de volta:
+
+- Permitir que cada usuário use sua própria chave de API Gemini (BYOK).
+- Painel de administrador para trocar a chave de API sem redeploy.
