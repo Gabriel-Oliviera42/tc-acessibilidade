@@ -65,7 +65,7 @@ Chromium, Nginx, os containers conversando entre si.
 Esta é a camada que responde "vai funcionar no servidor?", porque o servidor roda exatamente
 o mesmo `docker-compose.yml`.
 
-### Situação atual da sua máquina (verificado em 2026-08-29)
+### Situação atual da sua máquina (verificado em 2026-09-01)
 
 | Item | Estado |
 |------|--------|
@@ -213,6 +213,15 @@ cd frontend; npm run build
 ```bash
 cd frontend; npm audit
 ```
+
+Regerar o PDF de `ENTENDA_AS_MELHORIAS.html` depois de editar o documento:
+
+```bash
+cd backend; .venv\Scripts\python.exe ..\scripts\gerar_pdf.py
+```
+
+> Na primeira vez, esse comando precisa do Chromium do Playwright:
+> `cd backend; .venv\Scripts\python.exe -m playwright install chromium`
 
 > Observação de Windows: no PowerShell use `;` para separar comandos. O `&&` do Linux **não
 > funciona** no PowerShell 5.1 e dá erro de sintaxe.

@@ -427,6 +427,92 @@
   @media (prefers-reduced-motion: reduce) {
     * { animation: none !important; transition: none !important; }
   }
+
+  /* ---------- impressao / PDF ---------- */
+  @media print {
+    /* Papel e sempre branco: forca a paleta clara, independente do tema da tela. */
+    :root, :root[data-theme="dark"], :root:not([data-theme="light"]) {
+      --bg:          #FFFFFF;
+      --surface:     #FFFFFF;
+      --surface-2:   #F1F4F5;
+      --ink:         #101A1C;
+      --ink-2:       #2E4145;
+      --muted:       #596D71;
+      --line:        #D2DBDC;
+      --line-strong: #A9B8BA;
+
+      --accent:      #0F5551;
+      --accent-ink:  #0A3D3A;
+      --accent-soft: #E6F1F0;
+
+      --critical:    #961E14;
+      --critical-bg: #FAE8E6;
+      --serious:     #90470D;
+      --serious-bg:  #FBEDE0;
+      --moderate:    #6A5307;
+      --moderate-bg: #F8F1D9;
+      --minor:       #0A5364;
+      --minor-bg:    #E2F0F5;
+      --ok:          #1B5E35;
+      --ok-bg:       #E4F2E9;
+
+      --shadow: none;
+    }
+
+    @page {
+      size: A4;
+      margin: 16mm 15mm 18mm;
+    }
+
+    body {
+      background: #FFFFFF;
+      font-size: 10.5pt;
+      line-height: 1.55;
+    }
+
+    .wrap { max-width: none; padding: 0; }
+
+    /* A capa ocupa a primeira pagina inteira. */
+    .capa {
+      padding: 0 0 1.4rem;
+      break-after: page;
+    }
+    h1 { font-size: 30pt; }
+    .sub { font-size: 12pt; }
+
+    /* Cada parte comeca em pagina nova, para o documento ficar navegavel no papel. */
+    section {
+      padding-top: 0;
+      break-before: page;
+    }
+    section:first-of-type { break-before: auto; }
+
+    /* Nada de titulo orfao no rodape, nem ficha partida ao meio. */
+    .parte, h3 { break-after: avoid; }
+    .ficha, figure, .nota, .alerta, table, .par, details { break-inside: avoid; }
+    p, li { orphans: 3; widows: 3; }
+
+    .ficha { box-shadow: none; border-color: var(--line-strong); }
+
+    /* O glossario e sanfona na tela. No papel tem que estar tudo aberto. */
+    details > *:not(summary) {
+      display: block !important;
+      content-visibility: visible !important;
+    }
+    summary::before { content: "" !important; }
+    summary { padding-bottom: .2rem; }
+    details > p { padding-left: 0; }
+
+    /* Tabela e diagrama nao rolam no papel: precisam caber. */
+    .tabela-caixa, figure { overflow: visible; }
+    table { min-width: 0; }
+
+    /* Preserva os fundos coloridos dos chips e caixas de destaque. */
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+    a { text-decoration: none; }
+    .acoes li { break-inside: avoid; }
+  }
 </style>
 
 <div class="wrap">
@@ -437,7 +523,7 @@
     <p class="sub">O que está frágil no sistema hoje, por que isso importa, e o que pretendo mudar &mdash; explicado sem pressupor experiência.</p>
     <div class="meta">
       <span>Escrito para Gabriel</span>
-      <span>29 de agosto de 2026</span>
+      <span>1&ordm; de setembro de 2026</span>
       <span>Leitura: ~20 min</span>
     </div>
   </header>
@@ -782,6 +868,53 @@
       <span class="rotulo">O que eu faria</span>
       <p>Corrigir tudo isso e então <strong>rodar o AcessiLab no próprio AcessiLab</strong>, até dar zero. Isso não é só correção &mdash; vira um resultado real, verificável, que você pode mostrar na defesa e citar no artigo.</p>
     </article>
+
+    <article class="ficha g-serious">
+      <div class="ficha-topo">
+        <h4>12. O chat com IA pode parar de funcionar sem aviso nenhum</h4>
+        <span class="chip serious">sério</span>
+        <span class="chip etapa">etapa 5</span>
+      </div>
+
+      <span class="rotulo">O que acontece hoje</span>
+      <p>O sistema tem uma lista fixa de modelos de IA para tentar, escrita no arquivo de configuração. Ele tenta o primeiro; se falhar, o segundo; depois o terceiro. Se todos falharem, desiste.</p>
+
+      <span class="rotulo">Por que isso é um problema</span>
+      <p>O Google aposenta modelos de tempos em tempos. Quando um modelo é aposentado, ele passa a responder &ldquo;não existe&rdquo;. Isso é normal e esperado &mdash; a lista de três existe justamente por causa disso.</p>
+      <p>O risco é o dia em que os <strong>três</strong> tiverem sido aposentados. Aí o chat simplesmente para, e só volta quando alguém entrar no servidor e editar o arquivo à mão. Sem alarme, sem e-mail: você descobre quando um usuário reclamar, ou na hora da apresentação.</p>
+      <p>Você já disse que a IA é um complemento, não o coração do produto &mdash; mas também disse que gosta dela e a considera um diferencial. Um diferencial que pode sumir sozinho merece uma rede.</p>
+
+      <span class="rotulo">O que eu faria</span>
+      <p>Manter a lista como está, porque é rápida. Mas se os três falharem, em vez de desistir, <strong>perguntar ao próprio Google quais modelos existem agora</strong> e usar um deles &mdash; deixando um aviso no log para você atualizar a lista com calma depois. Só entra em ação quando o caminho normal já falhou por completo, então o risco é mínimo.</p>
+    </article>
+
+    <article class="ficha g-moderate">
+      <div class="ficha-topo">
+        <h4>13. O sistema confunde &ldquo;429&rdquo; num texto qualquer com um erro de cota</h4>
+        <span class="chip moderate">moderado</span>
+        <span class="chip etapa">etapa 5</span>
+      </div>
+
+      <span class="rotulo">O que acontece hoje</span>
+      <p>Quando a IA dá erro, o sistema precisa descobrir <em>que tipo</em> de erro foi, para decidir se vale a pena esperar e tentar de novo ou se deve pular direto para o próximo modelo. Ele faz isso <strong>procurando os números 429, 503 e 404 dentro do texto do erro</strong>.</p>
+
+      <span class="rotulo">Por que isso é um problema</span>
+      <p>Esses números podem aparecer por coincidência. Um erro cujo texto seja &ldquo;falha ao processar 429 bytes&rdquo; é lido como &ldquo;cota estourada&rdquo; &mdash; e aí o sistema fica esperando e tentando de novo, achando que a espera resolve, quando na verdade não tem nada a ver.</p>
+      <p>Não é grave, e talvez nunca aconteça. Mas é o tipo de coisa que, quando acontece, ninguém entende o motivo. Eu já deixei um teste registrando esse defeito, para ele não ser esquecido.</p>
+
+      <span class="rotulo">O que eu faria</span>
+      <p>Ler o código de erro de onde ele realmente está, num campo próprio da resposta, em vez de caçar número no meio do texto.</p>
+    </article>
+
+    <h3>E mais três coisas pequenas</h3>
+
+    <p>Sem ficha própria porque são rápidas de explicar, mas entram junto:</p>
+
+    <ul>
+      <li><strong>Modo escuro.</strong> Você já tinha pedido. Botão no topo, lembra a escolha, e começa seguindo a preferência do seu sistema. Fica <em>depois</em> da correção de acessibilidade &mdash; senão eu teria que conferir o contraste das cores duas vezes.</li>
+      <li><strong>Links para as regras WCAG.</strong> O AxeCore já devolve, em cada problema, o endereço da documentação oficial e quais critérios WCAG foram violados. Hoje o AcessiLab <strong>joga essa informação fora</strong>. Mostrar isso é barato e aumenta muito a credibilidade da ferramenta &mdash; e não muda nenhuma contagem, então não mexe nos seus documentos.</li>
+      <li><strong>O cache da IA nunca é limpo.</strong> Toda pergunta feita ao chat fica guardada para sempre, e a busca percorre tudo. Funciona bem agora, com pouca coisa; vai ficando mais lento sem ninguém perceber.</li>
+    </ul>
   </section>
 
   <section>
@@ -816,7 +949,7 @@
 
     <p>A correção de verdade é trocar para o modo de produção. Foi por isso que eu tirei essa mudança do fim da lista: ela deixou de ser sobre elegância e passou a ser sobre segurança.</p>
 
-    <p>De quebra, o site fica bem mais rápido &mdash; hoje ele entrega mais de 1 MB de código a cada visita, sem compressão nenhuma.</p>
+    <p>De quebra, o site fica bem mais rápido. Hoje, no modo de desenvolvimento, o navegador de cada visitante baixa <strong>milhares de arquivos separados</strong>, todos sem compressão. Eu rodei a montagem em modo de produção para medir: ela junta tudo num pacote de 1 MB, que comprimido vira <strong>cerca de 350 KB</strong>. É uma diferença que se sente, ainda mais em internet de celular.</p>
   </section>
 
   <section>
@@ -844,7 +977,7 @@
 
     <p>A saída é a mesma que ferramentas profissionais usam: <strong>tirar uma foto da página e desenhar por cima da foto.</strong></p>
 
-    <p>O trabalhador já tem a página aberta num navegador de verdade. Então ele pode, sem nenhum custo extra de carregamento:</p>
+    <p>O trabalhador já tem a página aberta num navegador de verdade. Então ele pode:</p>
 
     <ol>
       <li>tirar uma foto da página inteira, de cima até embaixo;</li>

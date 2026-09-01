@@ -186,7 +186,7 @@ Correção: `AbortController` + número máximo de tentativas + intervalo progre
 
 ## Etapa 4 — Produção de verdade
 
-> **Reclassificada em 2026-08-29 de "qualidade" para SEGURANÇA.** Ver 4.1.
+> **Reclassificada em 2026-09-01 de "qualidade" para SEGURANÇA.** Ver 4.1.
 
 ### 4.1 Parar de servir o site pelo servidor de desenvolvimento
 
@@ -273,7 +273,7 @@ Toggle no `AppHeader`, classe `dark` do Tailwind, `localStorage`, default por
 
 ## Etapa 7 — Painel do site analisado com os problemas marcados
 
-**Pedido direto do dono do projeto (2026-08-29).** Mostrar o site analisado no painel da direita
+**Pedido direto do dono do projeto (2026-09-01).** Mostrar o site analisado no painel da direita
 e, como o WAVE faz, desenhar marcações em volta dos elementos com problema. O painel inteiro
 deve abrir e fechar.
 
@@ -346,7 +346,7 @@ verdade — envolve worker, Playwright e tráfego de imagem entre containers.
 
 ## Pendência registrada — o site não abre na rede da faculdade
 
-**Relatado pelo dono do projeto em 2026-08-29, adiado por decisão dele mesmo.** Não investigar
+**Relatado pelo dono do projeto em 2026-09-01, adiado por decisão dele mesmo.** Não investigar
 agora.
 
 Hipótese principal, para quando chegar a hora: o AcessiLab é publicado na porta **8081**, que não
@@ -390,7 +390,7 @@ Duas observações sobre a ordem:
 
 | Etapa | Status | Data |
 |-------|--------|------|
-| 0 | **quase completa** — falta só o 0.1 (pinagem do `requirements.txt`) | 2026-08-29 |
+| 0 | **quase completa** — falta só o 0.1 (pinagem do `requirements.txt`) | 2026-09-01 |
 | 1 | não iniciada | — |
 | 2 | não iniciada | — |
 | 3 | não iniciada | — |
@@ -398,7 +398,7 @@ Duas observações sobre a ordem:
 | 5 | não iniciada | — |
 | 6 | não iniciada | — |
 
-### Etapa 0 — o que foi feito (2026-08-29)
+### Etapa 0 — o que foi feito (2026-09-01)
 
 **0.2 — `backend/.env.example` criado.** Documenta as 10 variáveis lidas pelo
 `core/config.py`, com o efeito de cada uma quando fica vazia. `git check-ignore` confirmou:
