@@ -271,6 +271,97 @@ Toggle no `AppHeader`, classe `dark` do Tailwind, `localStorage`, default por
 
 ---
 
+## Etapa 7 — Painel do site analisado com os problemas marcados
+
+**Pedido direto do dono do projeto (2026-08-29).** Mostrar o site analisado no painel da direita
+e, como o WAVE faz, desenhar marcações em volta dos elementos com problema. O painel inteiro
+deve abrir e fechar.
+
+Explicação em linguagem simples: `ENTENDA_AS_MELHORIAS.html`, Parte 6.
+
+### 7.1 Por que `iframe` está descartado
+
+Dois motivos independentes — resolver um não resolve o outro:
+
+1. **A maioria dos sites recusa ser embutida**, via `X-Frame-Options` ou a diretiva
+   `frame-ancestors` do CSP. Já registrado na seção 37 do `contexto.md`.
+2. **A política de mesma origem impede desenhar dentro do iframe.** Mesmo que o site aceitasse
+   ser embutido, o JavaScript da nossa página não pode tocar no conteúdo dele. Ou seja, a parte
+   principal do pedido — marcar os elementos — seria impossível.
+
+### 7.2 Abordagem escolhida: captura de tela + sobreposição
+
+O worker já tem a página aberta num navegador real. Depois do AxeCore rodar:
+
+1. tirar screenshot de página inteira;
+2. para cada `node` de violação, usar o seletor CSS que o Axe já devolve em `nodes[].target`
+   para localizar o elemento e ler sua caixa em **coordenadas de documento**
+   (`getBoundingClientRect()` somado a `scrollX`/`scrollY`) — é o sistema de coordenadas que
+   bate com o screenshot de página inteira;
+3. devolver a imagem e a lista de retângulos.
+
+O frontend desenha os retângulos por cima da imagem, coloridos por gravidade. Sem CORS, sem
+`X-Frame-Options`, funciona com qualquer site.
+
+### 7.3 Conflito com os recursos bloqueados — e como resolver sem quebrar os documentos
+
+`BLOCKED_RESOURCE_TYPES` bloqueia `image` e `font` durante a análise. Um screenshot tirado
+nesse estado sai sem imagens e com as fontes erradas — inútil como referência visual.
+
+**Não podemos simplesmente desbloquear:** o bloqueio afeta como a página é renderizada, e regras
+do AxeCore que dependem de renderização (`color-contrast`, por exemplo) mudariam de resultado.
+Isso invalidaria os números publicados. Ver o aviso no topo deste arquivo.
+
+**Solução:** tirar o screenshot numa **segunda passada**, depois do AxeCore já ter rodado e o
+resultado já estar calculado, com os recursos liberados. A análise permanece byte a byte a mesma;
+o screenshot é um extra que não a influencia.
+
+Custo: alguns segundos a mais, e **somente quando o painel estiver habilitado**.
+
+### 7.4 Cuidados de implementação
+
+- **Peso do payload:** screenshot de página longa passa fácil de 5 MB. **Não pode ir no
+  resultado da task** — o backend de resultado é o Redis, e isso estouraria a memória dele.
+  Guardar à parte e servir por endpoint próprio (`/analisar/{ticket_id}/captura`).
+- **Memória:** limitar altura máxima da captura; o servidor é compartilhado e o worker já roda
+  até dois Chromium.
+- **Limpeza:** capturas precisam de expiração, senão o disco enche em silêncio.
+- **Elementos sem caixa:** parte das violações é de elementos invisíveis ou de estrutura
+  (`html-has-lang`, campo oculto). Não têm retângulo para desenhar. A lista continua sendo a
+  fonte completa, e a interface precisa dizer isso explicitamente — senão parece que sumiu erro.
+- **Estado do painel:** aberto/fechado persistido em `localStorage`; **fechado por padrão** na
+  primeira visita, para quem só quer o relatório não pagar o custo da captura.
+
+### 7.5 Fases
+
+| Fase | Entrega |
+|------|---------|
+| **A** | Painel abre/fecha, mostra a captura e os retângulos coloridos por gravidade |
+| **B** | Ligação nos dois sentidos: clicar no erro destaca o retângulo, clicar no retângulo abre o erro |
+
+**Pré-requisito:** a Fase A precisa da Camada 2 (Docker) do `COMO_TESTAR.md` para ser validada de
+verdade — envolve worker, Playwright e tráfego de imagem entre containers.
+
+---
+
+## Pendência registrada — o site não abre na rede da faculdade
+
+**Relatado pelo dono do projeto em 2026-08-29, adiado por decisão dele mesmo.** Não investigar
+agora.
+
+Hipótese principal, para quando chegar a hora: o AcessiLab é publicado na porta **8081**, que não
+é porta padrão de HTTP. Redes institucionais costumam bloquear portas fora do padrão na saída.
+O sintoma bate: funciona de casa e do celular, não funciona no wi-fi da instituição.
+
+Como confirmar depois: testar o mesmo endereço no 4G do celular e no wi-fi da faculdade; se só o
+wi-fi falhar, é bloqueio de rede e não código. Saídas possíveis: pedir liberação ao setor de TI,
+ou publicar também numa porta padrão.
+
+Observação: a porta `8081` é obrigatória segundo o `AGENTS.md`, então qualquer mudança aqui
+precisa de decisão do dono do projeto.
+
+---
+
 ## Ordem recomendada
 
 ```text
@@ -278,13 +369,20 @@ Etapa 0  → rede de segurança         (sem risco, habilita todo o resto)
 Etapa 1  → segurança                 (SSRF primeiro: único furo que afeta terceiros)
 Etapa 2  → estabilidade              (o que trava o servidor hoje)
 Etapa 3  → fila e status             (o que o usuário percebe)
+Etapa 7  → painel do site marcado    (pedido do dono; precisa de Docker para validar)
 Etapa 5  → IA                        (independente, pode entrar em paralelo)
 Etapa 6  → frontend e acessibilidade (valor direto para a banca)
-Etapa 4  → produção                  (maior risco de deploy — longe da apresentação)
+Etapa 4  → produção                  (mudou de "qualidade" para segurança — ver 4.1)
 ```
 
-A Etapa 4 fica por último **de propósito**: é a que mais mexe no que já está rodando no servidor
-da faculdade. Se a data da defesa estiver próxima, ela pode simplesmente não entrar.
+Duas observações sobre a ordem:
+
+- A **Etapa 7** entra depois da 2 e da 3 de propósito. Ela mexe justamente no worker e no
+  Playwright, que são o que as etapas 2 e 3 estabilizam. Construir o painel sobre uma fila que
+  ainda pode congelar seria construir sobre areia.
+- A **Etapa 4** era para ser a última só por conforto. Depois do que o `npm audit` revelou
+  (ver 4.1), ela virou item de segurança. Continua sendo a de maior risco de deploy, mas não
+  pode mais ser tratada como opcional.
 
 ---
 

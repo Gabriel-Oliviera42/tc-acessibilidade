@@ -1,0 +1,1083 @@
+<title>Melhorias do AcessiLab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+
+<style>
+  /* ---------- tokens: tema claro (estado base, sem carimbo) ---------- */
+  :root {
+    --bg:          #F5F7F8;
+    --surface:     #FFFFFF;
+    --surface-2:   #EEF2F3;
+    --ink:         #0E1A1C;
+    --ink-2:       #33474B;
+    --muted:       #5F757A;
+    --line:        #DCE4E5;
+    --line-strong: #C3D0D2;
+
+    --accent:      #12615C;
+    --accent-ink:  #0B4340;
+    --accent-soft: #DDEEEC;
+
+    --critical:    #A72217;
+    --critical-bg: #FBE9E7;
+    --serious:     #A85310;
+    --serious-bg:  #FCEEE1;
+    --moderate:    #7A6008;
+    --moderate-bg: #FAF2DA;
+    --minor:       #0B5F73;
+    --minor-bg:    #E1F1F6;
+    --ok:          #1F6B3C;
+    --ok-bg:       #E3F2E8;
+
+    --shadow: 0 1px 2px rgba(14,26,28,.05), 0 8px 24px -16px rgba(14,26,28,.28);
+
+    --measure: 34rem;
+    --radius: 3px;
+  }
+
+  /* ---------- tokens: tema escuro por preferencia do sistema ---------- */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:          #0C1214;
+      --surface:     #131B1D;
+      --surface-2:   #1A2426;
+      --ink:         #E6EDEE;
+      --ink-2:       #B6C6C8;
+      --muted:       #86989B;
+      --line:        #23302F;
+      --line-strong: #33433F;
+
+      --accent:      #58C4B5;
+      --accent-ink:  #8FDBCF;
+      --accent-soft: #14302E;
+
+      --critical:    #F09085;
+      --critical-bg: #2E1614;
+      --serious:     #E5A56B;
+      --serious-bg:  #2C1D11;
+      --moderate:    #D6C173;
+      --moderate-bg: #2A2410;
+      --minor:       #78C3D8;
+      --minor-bg:    #12262D;
+      --ok:          #7CC896;
+      --ok-bg:       #12271A;
+
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 28px -18px rgba(0,0,0,.8);
+    }
+  }
+
+  /* ---------- tokens: tema escuro por escolha explicita ---------- */
+  :root[data-theme="dark"] {
+    --bg:          #0C1214;
+    --surface:     #131B1D;
+    --surface-2:   #1A2426;
+    --ink:         #E6EDEE;
+    --ink-2:       #B6C6C8;
+    --muted:       #86989B;
+    --line:        #23302F;
+    --line-strong: #33433F;
+
+    --accent:      #58C4B5;
+    --accent-ink:  #8FDBCF;
+    --accent-soft: #14302E;
+
+    --critical:    #F09085;
+    --critical-bg: #2E1614;
+    --serious:     #E5A56B;
+    --serious-bg:  #2C1D11;
+    --moderate:    #D6C173;
+    --moderate-bg: #2A2410;
+    --minor:       #78C3D8;
+    --minor-bg:    #12262D;
+    --ok:          #7CC896;
+    --ok-bg:       #12271A;
+
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 28px -18px rgba(0,0,0,.8);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 16.5px;
+    line-height: 1.62;
+    -webkit-font-smoothing: antialiased;
+    margin: 0;
+  }
+
+  .wrap {
+    max-width: 47rem;
+    margin: 0 auto;
+    padding: 0 1.25rem 6rem;
+  }
+
+  /* ---------- capa ---------- */
+  .capa {
+    padding: 4.5rem 0 2.75rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .eyebrow {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: .7rem;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 1.1rem;
+  }
+  h1 {
+    font-family: "Newsreader", Georgia, serif;
+    font-weight: 500;
+    font-size: clamp(2.3rem, 7vw, 3.5rem);
+    line-height: 1.06;
+    letter-spacing: -.017em;
+    text-wrap: balance;
+    margin: 0 0 1.1rem;
+  }
+  .sub {
+    font-size: 1.1rem;
+    color: var(--ink-2);
+    max-width: var(--measure);
+    margin: 0;
+  }
+  .meta {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: .74rem;
+    color: var(--muted);
+    margin-top: 1.9rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .45rem 1.4rem;
+  }
+
+  /* ---------- estrutura ---------- */
+  section { padding-top: 3.4rem; }
+
+  .parte {
+    display: flex;
+    align-items: baseline;
+    gap: .75rem;
+    margin-bottom: 1.6rem;
+    padding-bottom: .7rem;
+    border-bottom: 2px solid var(--ink);
+  }
+  .parte-num {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: .72rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .parte h2 {
+    font-family: "Newsreader", Georgia, serif;
+    font-weight: 500;
+    font-size: clamp(1.6rem, 4.4vw, 2.1rem);
+    line-height: 1.16;
+    letter-spacing: -.012em;
+    text-wrap: balance;
+    margin: 0;
+  }
+
+  h3 {
+    font-family: "Newsreader", Georgia, serif;
+    font-weight: 600;
+    font-size: 1.3rem;
+    line-height: 1.3;
+    text-wrap: balance;
+    margin: 2.4rem 0 .7rem;
+  }
+
+  p { max-width: var(--measure); margin: 0 0 1rem; }
+  .lead { font-size: 1.05rem; color: var(--ink-2); }
+
+  ul, ol { max-width: var(--measure); padding-left: 1.15rem; margin: 0 0 1rem; }
+  li { margin-bottom: .5rem; }
+  li::marker { color: var(--accent); }
+
+  a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+  a:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  code {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: .845em;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    padding: .08em .34em;
+    word-break: break-word;
+  }
+
+  strong { font-weight: 600; }
+
+  /* ---------- ficha de problema ---------- */
+  .ficha {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--line-strong);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.4rem 1.1rem;
+    margin: 0 0 1.1rem;
+    box-shadow: var(--shadow);
+  }
+  .ficha.g-critical { border-left-color: var(--critical); }
+  .ficha.g-serious  { border-left-color: var(--serious); }
+  .ficha.g-moderate { border-left-color: var(--moderate); }
+
+  .ficha-topo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: .6rem;
+  }
+  .ficha h4 {
+    font-family: "IBM Plex Sans", sans-serif;
+    font-size: 1.06rem;
+    font-weight: 600;
+    line-height: 1.3;
+    margin: 0;
+    flex: 1 1 16rem;
+    text-wrap: balance;
+  }
+
+  .chip {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: .655rem;
+    font-weight: 500;
+    letter-spacing: .075em;
+    text-transform: uppercase;
+    padding: .22em .55em;
+    border-radius: 2px;
+    white-space: nowrap;
+  }
+  .chip.critical { background: var(--critical-bg); color: var(--critical); }
+  .chip.serious  { background: var(--serious-bg);  color: var(--serious); }
+  .chip.moderate { background: var(--moderate-bg); color: var(--moderate); }
+  .chip.minor    { background: var(--minor-bg);    color: var(--minor); }
+  .chip.ok       { background: var(--ok-bg);       color: var(--ok); }
+  .chip.etapa    { background: var(--surface-2);   color: var(--muted); border: 1px solid var(--line); }
+
+  .ficha p:last-child { margin-bottom: 0; }
+
+  .rotulo {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: .67rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: block;
+    margin: .95rem 0 .3rem;
+  }
+  .ficha .rotulo:first-of-type { margin-top: .2rem; }
+
+  /* ---------- comparacao hoje / depois ---------- */
+  .par {
+    display: grid;
+    gap: .7rem;
+    margin: 1rem 0 1.1rem;
+    max-width: var(--measure);
+  }
+  @media (min-width: 640px) { .par { grid-template-columns: 1fr 1fr; max-width: none; } }
+
+  .par > div {
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: .8rem .9rem;
+    font-size: .93rem;
+  }
+  .par .rotulo { margin-top: 0; }
+  .par p { margin: 0; max-width: none; }
+  .par .depois { background: var(--accent-soft); border-color: var(--accent); }
+
+  /* ---------- destaque ---------- */
+  .nota {
+    border: 1px solid var(--accent);
+    background: var(--accent-soft);
+    border-radius: var(--radius);
+    padding: 1rem 1.15rem;
+    margin: 1.3rem 0;
+    max-width: var(--measure);
+  }
+  .nota p:last-child { margin-bottom: 0; }
+  .nota .rotulo { color: var(--accent-ink); margin-top: 0; }
+
+  .alerta {
+    border: 1px solid var(--critical);
+    background: var(--critical-bg);
+    border-radius: var(--radius);
+    padding: 1rem 1.15rem;
+    margin: 1.3rem 0;
+    max-width: var(--measure);
+  }
+  .alerta p:last-child { margin-bottom: 0; }
+  .alerta .rotulo { color: var(--critical); margin-top: 0; }
+
+  /* ---------- diagrama ---------- */
+  figure {
+    margin: 1.6rem 0 1.8rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.2rem 1rem .9rem;
+    overflow-x: auto;
+  }
+  figure svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+  figcaption {
+    font-size: .82rem;
+    color: var(--muted);
+    margin-top: .9rem;
+    text-align: center;
+    line-height: 1.5;
+  }
+
+  /* ---------- tabela ---------- */
+  .tabela-caixa { overflow-x: auto; margin: 1.2rem 0 1.5rem; }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 30rem;
+    font-size: .9rem;
+  }
+  th, td {
+    text-align: left;
+    padding: .58rem .7rem;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+  th {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: .68rem;
+    letter-spacing: .085em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--line-strong);
+    font-weight: 500;
+  }
+
+  /* ---------- glossario ---------- */
+  .glossario { margin-top: 1rem; }
+  details {
+    border-bottom: 1px solid var(--line);
+  }
+  summary {
+    cursor: pointer;
+    padding: .72rem .2rem;
+    font-weight: 600;
+    font-size: .97rem;
+    list-style: none;
+    display: flex;
+    align-items: baseline;
+    gap: .55rem;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::before {
+    content: "+";
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    color: var(--accent);
+    font-weight: 500;
+    flex: none;
+  }
+  details[open] > summary::before { content: "\2212"; }
+  details > p {
+    padding: 0 .2rem .85rem 1.4rem;
+    margin: 0;
+    color: var(--ink-2);
+    font-size: .94rem;
+  }
+
+  /* ---------- lista de acoes ---------- */
+  .acoes { list-style: none; padding: 0; max-width: var(--measure); }
+  .acoes li {
+    display: flex;
+    gap: .75rem;
+    padding: .8rem 0;
+    border-bottom: 1px solid var(--line);
+    margin: 0;
+  }
+  .acoes .n {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: .78rem;
+    color: var(--accent);
+    flex: none;
+    padding-top: .18rem;
+  }
+
+  hr {
+    border: 0;
+    border-top: 1px solid var(--line);
+    margin: 3rem 0 0;
+  }
+
+  .fim {
+    margin-top: 3.5rem;
+    padding-top: 1.6rem;
+    border-top: 2px solid var(--ink);
+    font-size: .9rem;
+    color: var(--muted);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+
+<div class="wrap">
+
+  <header class="capa">
+    <p class="eyebrow">AcessiLab &middot; documento de apoio</p>
+    <h1>Melhorias do AcessiLab</h1>
+    <p class="sub">O que está frágil no sistema hoje, por que isso importa, e o que pretendo mudar &mdash; explicado sem pressupor experiência.</p>
+    <div class="meta">
+      <span>Escrito para Gabriel</span>
+      <span>29 de agosto de 2026</span>
+      <span>Leitura: ~20 min</span>
+    </div>
+  </header>
+
+  <section>
+    <div class="parte">
+      <span class="parte-num">Antes de tudo</span>
+      <h2>Como ler isto</h2>
+    </div>
+
+    <p class="lead">Você disse que não entendeu quase nada do que escrevi antes. O problema foi meu: escrevi para alguém que já conhecia os termos. Este documento é a versão certa.</p>
+
+    <p>Não precisa saber programar para ler. Toda palavra técnica aparece explicada na primeira vez que é usada, e tem um <a href="#glossario">glossário no final</a> para consultar depois.</p>
+
+    <p>A ordem é: primeiro como o sistema funciona hoje, depois cada problema, depois o painel novo que você pediu. Cada problema segue sempre o mesmo formato:</p>
+
+    <ul>
+      <li><strong>O que acontece hoje</strong> &mdash; o estado atual, sem julgamento.</li>
+      <li><strong>Por que isso é um problema</strong> &mdash; uma situação concreta em que dá errado.</li>
+      <li><strong>O que eu faria</strong> &mdash; a mudança proposta.</li>
+    </ul>
+
+    <p>Cada ficha tem uma etiqueta de gravidade. Ela usa a mesma escala que o próprio AcessiLab usa nos relatórios &mdash; <span class="chip critical">crítico</span> <span class="chip serious">sério</span> <span class="chip moderate">moderado</span> <span class="chip minor">menor</span> &mdash; porque essa escala já é a linguagem do seu projeto.</p>
+
+    <div class="nota">
+      <span class="rotulo">Uma coisa importante</span>
+      <p>Nenhuma dessas mudanças altera <em>o resultado</em> de uma análise. Isso é proposital: seus três documentos acadêmicos já estão prontos e publicam números medidos de verdade. Se o AcessiLab passasse a analisar diferente, esses números virariam mentira. Tudo aqui protege e reforça o sistema <strong>em volta</strong> da análise, sem tocar na análise em si.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="parte">
+      <span class="parte-num">Parte 1</span>
+      <h2>Como o AcessiLab funciona hoje</h2>
+    </div>
+
+    <p>Vale um minuto nisso, porque quase todo problema deste documento mora em algum ponto deste caminho.</p>
+
+    <figure>
+      <svg viewBox="0 0 660 250" role="img" aria-labelledby="dtitulo ddesc">
+        <title id="dtitulo">Caminho de uma análise no AcessiLab</title>
+        <desc id="ddesc">O navegador envia a URL para a API, que coloca a análise numa fila. Um trabalhador retira da fila, abre a página num navegador invisível, roda o AxeCore sobre ela e devolve o relatório. Enquanto isso o navegador do usuário pergunta a cada 2 segundos se já terminou.</desc>
+
+        <defs>
+          <marker id="seta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--line-strong)"/>
+          </marker>
+        </defs>
+
+        <g font-family="IBM Plex Sans, sans-serif" font-size="11.5">
+
+          <rect x="8" y="28" width="112" height="46" rx="3" fill="var(--surface-2)" stroke="var(--line-strong)"/>
+          <text x="64" y="47" text-anchor="middle" fill="var(--ink)" font-weight="600">Seu navegador</text>
+          <text x="64" y="63" text-anchor="middle" fill="var(--muted)" font-size="10">digita a URL</text>
+
+          <line x1="122" y1="51" x2="163" y2="51" stroke="var(--line-strong)" stroke-width="1.5" marker-end="url(#seta)"/>
+
+          <rect x="166" y="28" width="112" height="46" rx="3" fill="var(--surface-2)" stroke="var(--line-strong)"/>
+          <text x="222" y="47" text-anchor="middle" fill="var(--ink)" font-weight="600">API</text>
+          <text x="222" y="63" text-anchor="middle" fill="var(--muted)" font-size="10">recebe o pedido</text>
+
+          <line x1="280" y1="51" x2="321" y2="51" stroke="var(--line-strong)" stroke-width="1.5" marker-end="url(#seta)"/>
+
+          <rect x="324" y="28" width="112" height="46" rx="3" fill="var(--accent-soft)" stroke="var(--accent)"/>
+          <text x="380" y="47" text-anchor="middle" fill="var(--accent-ink)" font-weight="600">Fila</text>
+          <text x="380" y="63" text-anchor="middle" fill="var(--accent-ink)" font-size="10">espera a vez</text>
+
+          <line x1="438" y1="51" x2="479" y2="51" stroke="var(--line-strong)" stroke-width="1.5" marker-end="url(#seta)"/>
+
+          <rect x="482" y="28" width="112" height="46" rx="3" fill="var(--accent-soft)" stroke="var(--accent)"/>
+          <text x="538" y="47" text-anchor="middle" fill="var(--accent-ink)" font-weight="600">Trabalhador</text>
+          <text x="538" y="63" text-anchor="middle" fill="var(--accent-ink)" font-size="10">faz o serviço</text>
+
+          <line x1="538" y1="76" x2="538" y2="105" stroke="var(--line-strong)" stroke-width="1.5" marker-end="url(#seta)"/>
+
+          <rect x="482" y="108" width="112" height="46" rx="3" fill="var(--surface-2)" stroke="var(--line-strong)"/>
+          <text x="538" y="127" text-anchor="middle" fill="var(--ink)" font-weight="600">Navegador</text>
+          <text x="538" y="143" text-anchor="middle" fill="var(--muted)" font-size="10">invisível abre o site</text>
+
+          <line x1="538" y1="156" x2="538" y2="185" stroke="var(--line-strong)" stroke-width="1.5" marker-end="url(#seta)"/>
+
+          <rect x="482" y="188" width="112" height="46" rx="3" fill="var(--surface-2)" stroke="var(--line-strong)"/>
+          <text x="538" y="207" text-anchor="middle" fill="var(--ink)" font-weight="600">AxeCore</text>
+          <text x="538" y="223" text-anchor="middle" fill="var(--muted)" font-size="10">acha os problemas</text>
+
+          <line x1="480" y1="211" x2="141" y2="211" stroke="var(--line-strong)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#seta)"/>
+
+          <rect x="8" y="188" width="130" height="46" rx="3" fill="var(--surface-2)" stroke="var(--line-strong)"/>
+          <text x="73" y="207" text-anchor="middle" fill="var(--ink)" font-weight="600">Relatório na tela</text>
+          <text x="73" y="223" text-anchor="middle" fill="var(--muted)" font-size="10">lista de erros</text>
+
+          <path d="M 64 76 L 64 168" stroke="var(--line-strong)" stroke-width="1.5" stroke-dasharray="3 3" fill="none"/>
+          <text x="72" y="118" fill="var(--muted)" font-size="10">a cada 2s:</text>
+          <text x="72" y="132" fill="var(--muted)" font-size="10">&ldquo;já acabou?&rdquo;</text>
+        </g>
+      </svg>
+      <figcaption>O caminho completo de uma análise. Os dois blocos destacados &mdash; fila e trabalhador &mdash; são onde moram os problemas mais sérios de estabilidade.</figcaption>
+    </figure>
+
+    <p>Traduzindo cada peça:</p>
+
+    <ul>
+      <li><strong>API</strong> &mdash; o programa que fica escutando pedidos. Ele não analisa nada; só anota o pedido e devolve um número de senha.</li>
+      <li><strong>Fila</strong> &mdash; como a senha da padaria. Análise é pesada, então os pedidos esperam a vez em vez de tentarem todos ao mesmo tempo.</li>
+      <li><strong>Trabalhador</strong> &mdash; um segundo programa, separado, que pega os pedidos da fila e executa. Ele atende <strong>2 por vez</strong>.</li>
+      <li><strong>Navegador invisível</strong> &mdash; um Chrome de verdade, completo, mas sem janela na tela. Ele precisa ser de verdade porque muitos sites só montam o conteúdo depois que o JavaScript roda.</li>
+      <li><strong>AxeCore</strong> &mdash; a biblioteca que percorre a página já montada e aponta o que está fora das regras de acessibilidade. É o coração do produto.</li>
+    </ul>
+
+    <p>E o seu navegador, enquanto tudo isso acontece, fica perguntando à API a cada 2 segundos se já terminou. Guarde isso: essa pergunta repetida vai reaparecer no problema nº 8.</p>
+  </section>
+
+  <section>
+    <div class="parte">
+      <span class="parte-num">Parte 2</span>
+      <h2>Segurança</h2>
+    </div>
+
+    <p class="lead">Três problemas. O primeiro é o único do projeto inteiro que pode causar dano <strong>a outra pessoa</strong>, e não só ao seu sistema.</p>
+
+    <article class="ficha g-critical">
+      <div class="ficha-topo">
+        <h4>1. O AcessiLab pode ser usado para espiar a rede da faculdade</h4>
+        <span class="chip critical">crítico</span>
+        <span class="chip etapa">etapa 1</span>
+      </div>
+
+      <span class="rotulo">O que acontece hoje</span>
+      <p>Quando alguém digita um endereço, o AcessiLab só confere duas coisas: se começa com <code>http://</code> e se tem um domínio depois. Se passar nesses dois testes, ele abre.</p>
+
+      <span class="rotulo">Por que isso é um problema</span>
+      <p>O AcessiLab não abre o site a partir do computador de quem pediu. Ele abre <strong>de dentro do servidor da faculdade</strong>. Então ele enxerga coisas que a internet não enxerga: outras máquinas da rede interna, o banco de dados de outro sistema, o painel de um roteador.</p>
+      <p>Uma pessoa qualquer, de qualquer lugar do mundo, pode digitar <code>http://192.168.0.1</code> no seu site e usar o AcessiLab como binóculo para olhar a rede da UNIFENAS. Ele foi feito para abrir qualquer endereço &mdash; e faz exatamente isso.</p>
+      <p>Esse tipo de falha tem nome: <strong>SSRF</strong>. É uma das mais conhecidas que existem, justamente porque ferramentas como a sua &mdash; que buscam um endereço a pedido do usuário &mdash; são o caso clássico.</p>
+
+      <span class="rotulo">O que eu faria</span>
+      <p>Antes de abrir o navegador, descobrir para qual número de IP o endereço aponta e recusar se for um endereço de rede interna. É uma peça pequena e isolada, num arquivo só dela, fácil de conferir e fácil de desligar se der problema.</p>
+
+      <div class="par">
+        <div>
+          <span class="rotulo">hoje</span>
+          <p>Aceita <code>localhost</code>, <code>192.168.0.1</code>, o endereço interno do banco &mdash; qualquer coisa.</p>
+        </div>
+        <div class="depois">
+          <span class="rotulo">depois</span>
+          <p>Endereços internos recebem uma recusa educada. Sites públicos continuam funcionando igual.</p>
+        </div>
+      </div>
+    </article>
+
+    <article class="ficha g-serious">
+      <div class="ficha-topo">
+        <h4>2. Não existe limite de uso &mdash; nem para derrubar o servidor, nem para gastar sua cota</h4>
+        <span class="chip serious">sério</span>
+        <span class="chip etapa">etapa 1</span>
+      </div>
+
+      <span class="rotulo">O que acontece hoje</span>
+      <p>Qualquer pessoa pode pedir quantas análises quiser, na velocidade que quiser. Não existe nenhum freio.</p>
+
+      <span class="rotulo">Por que isso é um problema</span>
+      <p>Cada análise abre um Chrome inteiro, que come memória. Um programinha de cinco linhas pedindo 500 análises seguidas trava o servidor da faculdade &mdash; que não é só seu.</p>
+      <p>E tem o outro lado: o chat com IA usa <strong>a sua chave pessoal do Gemini</strong>. Cada mensagem consome sua cota. Sem limite, alguém pode zerar sua cota de propósito, ou até por brincadeira, e o chat para de funcionar na véspera da apresentação.</p>
+
+      <span class="rotulo">O que eu faria</span>
+      <p>Um teto por pessoa &mdash; por exemplo, 10 análises a cada 10 minutos. Generoso o bastante para ninguém normal esbarrar nele, e suficiente para impedir abuso automatizado.</p>
+    </article>
+
+    <article class="ficha g-moderate">
+      <div class="ficha-topo">
+        <h4>3. Detalhes técnicos vazam para o navegador do usuário</h4>
+        <span class="chip moderate">moderado</span>
+        <span class="chip etapa">etapa 1</span>
+      </div>
+
+      <span class="rotulo">O que acontece hoje</span>
+      <p>Quando a análise falha, o sistema monta uma resposta com a mensagem amigável <em>e também</em> o texto cru do erro interno. Esse texto vai junto para o navegador. Hoje ninguém mostra na tela, mas ele está lá, e dá para ver.</p>
+
+      <span class="rotulo">Por que isso é um problema</span>
+      <p>Erro interno costuma revelar caminho de arquivo no servidor, nome de biblioteca, versão. É informação de graça para quem quiser atacar. E contraria uma regra que <strong>você mesmo escreveu</strong> no <code>AGENTS.md</code>: detalhe técnico vai para o log, não para o usuário.</p>
+
+      <span class="rotulo">O que eu faria</span>
+      <p>O detalhe técnico continua sendo registrado no log do servidor &mdash; onde é útil para você &mdash; e para de ser enviado ao navegador.</p>
+    </article>
+
+    <p>Além desses três, dois ajustes pequenos: limitar o tamanho máximo de uma mensagem do chat (hoje dá para enviar um texto de 5 MB direto para o Gemini, na sua conta) e fechar a configuração de <code>CORS</code>, que hoje está aberta para qualquer origem.</p>
+  </section>
+
+  <section>
+    <div class="parte">
+      <span class="parte-num">Parte 3</span>
+      <h2>Estabilidade</h2>
+    </div>
+
+    <p class="lead">Aqui estão os problemas que fazem o sistema parar sozinho, sem ninguém ter feito nada de errado.</p>
+
+    <article class="ficha g-critical">
+      <div class="ficha-topo">
+        <h4>4. Duas análises travadas param a fila para sempre</h4>
+        <span class="chip critical">crítico</span>
+        <span class="chip etapa">etapa 2</span>
+      </div>
+
+      <span class="rotulo">O que acontece hoje</span>
+      <p>O trabalhador atende 2 análises ao mesmo tempo. Existe um limite de tempo para o site <em>carregar</em> (45 segundos), mas não existe limite nenhum para a tarefa <em>inteira</em>.</p>
+
+      <span class="rotulo">Por que isso é um problema</span>
+      <p>Se uma análise travar depois que a página carregou &mdash; o AxeCore engasgando numa página gigante, o Chrome pendurando &mdash; ela fica ali. Para sempre. Nada a interrompe.</p>
+      <p>Aconteceu duas vezes? As duas vagas estão ocupadas por tarefas mortas. A fila continua aceitando pedidos, mas ninguém mais é atendido. Para o usuário, o site simplesmente parou de responder. E não volta sozinho: alguém precisa entrar no servidor e reiniciar.</p>
+      <p>Imagine isso acontecendo durante a apresentação.</p>
+
+      <span class="rotulo">O que eu faria</span>
+      <p>Um tempo máximo para a tarefa inteira. Passou disso, ela é encerrada, a vaga é liberada e o usuário recebe uma mensagem clara. Junto com isso, reciclar o processo do trabalhador a cada N análises &mdash; o Chrome vaza memória com o tempo, e reiniciar de vez em quando resolve isso de graça.</p>
+    </article>
+
+    <article class="ficha g-serious">
+      <div class="ficha-topo">
+        <h4>5. A conexão com o banco é criada na hora errada</h4>
+        <span class="chip serious">sério</span>
+        <span class="chip etapa">etapa 2</span>
+      </div>
+
+      <span class="rotulo">O que acontece hoje</span>
+      <p>Para trabalhar em paralelo, o trabalhador faz <strong>cópias de si mesmo</strong>. É assim que ele atende 2 análises ao mesmo tempo. Mas a conexão com o banco de dados é criada <em>antes</em> dessa cópia acontecer &mdash; então as cópias herdam a mesma conexão e passam a dividi-la.</p>
+
+      <span class="rotulo">Por que isso é um problema</span>
+      <p>A documentação oficial do PyMongo (a biblioteca que conversa com o banco) diz, com todas as letras, que isso não pode ser feito. O resultado é imprevisível: às vezes funciona, às vezes trava.</p>
+      <p>Esse é o tipo de defeito mais chato de todos, porque não dá erro. Ele só faz o sistema pendurar de vez em quando, sem explicação, sem deixar rastro no log. É um forte candidato a explicar travamentos que você talvez já tenha visto e não conseguiu entender.</p>
+
+      <span class="rotulo">O que eu faria</span>
+      <p>Criar a conexão <em>depois</em> da cópia, dentro de cada processo. É uma mudança pequena e é exatamente o que a documentação manda.</p>
+    </article>
+
+    <article class="ficha g-serious">
+      <div class="ficha-topo">
+        <h4>6. Se o banco piscar na hora de ligar, ele fica desligado até alguém reiniciar</h4>
+        <span class="chip serious">sério</span>
+        <span class="chip etapa">etapa 2</span>
+      </div>
+
+      <span class="rotulo">O que acontece hoje</span>
+      <p>Ao iniciar, o sistema tenta conectar no banco. Se conseguir, ótimo. Se não conseguir, ele anota &ldquo;banco desligado&rdquo; e <strong>nunca mais tenta de novo</strong>.</p>
+
+      <span class="rotulo">Por que isso é um problema</span>
+      <p>O banco fica na nuvem (MongoDB Atlas). Instabilidade de alguns segundos é normal. Se essa instabilidade calhar de acontecer exatamente no segundo em que o servidor está ligando, você perde histórico e cache <em>pelo resto do dia</em> &mdash; sem nenhum aviso na tela, sem erro visível.</p>
+      <p>O irônico é que a biblioteca já sabe reconectar sozinha. O código atual é que atrapalha, ao forçar um teste logo na partida.</p>
+
+      <span class="rotulo">O que eu faria</span>
+      <p>Deixar a biblioteca fazer o que ela já sabe: conectar quando precisar e reconectar sozinha quando cair.</p>
+    </article>
+
+    <article class="ficha g-moderate">
+      <div class="ficha-topo">
+        <h4>7. Uma consulta ao banco congela o site inteiro por um instante</h4>
+        <span class="chip moderate">moderado</span>
+        <span class="chip etapa">etapa 2</span>
+      </div>
+
+      <span class="rotulo">O que acontece hoje</span>
+      <p>Quando alguém manda uma mensagem no chat, o sistema primeiro procura no banco se já respondeu aquela pergunta antes. Essa busca é feita de um jeito que <strong>bloqueia</strong>: enquanto ela não volta, a API não faz mais nada.</p>
+
+      <span class="rotulo">Por que isso é um problema</span>
+      <p>O banco está na nuvem, então cada consulta demora algumas dezenas de milissegundos. Durante esse tempo, <em>todos</em> os outros pedidos ficam parados na porta &mdash; inclusive a pergunta &ldquo;já acabou?&rdquo; que os outros usuários estão fazendo a cada 2 segundos.</p>
+      <p>Com uma pessoa usando, ninguém nota. Com a banca e a turma testando ao mesmo tempo, o site fica visivelmente lento.</p>
+
+      <span class="rotulo">O que eu faria</span>
+      <p>Fazer essa consulta de um jeito que não bloqueie os outros. E aproveitar para criar um índice no banco: hoje essa busca percorre a tabela inteira, que cresce para sempre e nunca é limpa.</p>
+    </article>
+  </section>
+
+  <section>
+    <div class="parte">
+      <span class="parte-num">Parte 4</span>
+      <h2>O que o usuário sente</h2>
+    </div>
+
+    <article class="ficha g-serious">
+      <div class="ficha-topo">
+        <h4>8. A tela pode ficar girando para sempre</h4>
+        <span class="chip serious">sério</span>
+        <span class="chip etapa">etapa 3</span>
+      </div>
+
+      <span class="rotulo">O que acontece hoje</span>
+      <p>Seu navegador pergunta &ldquo;já acabou?&rdquo; a cada 2 segundos e só para quando a resposta é <em>terminou</em> ou <em>falhou</em>.</p>
+
+      <span class="rotulo">Por que isso é um problema</span>
+      <p>Se o trabalhador morreu, a resposta nunca é nenhuma das duas &mdash; é sempre &ldquo;ainda na fila&rdquo;. E o navegador aceita isso e pergunta de novo. E de novo. Sem limite.</p>
+      <p>Para o usuário: a bolinha girando eternamente, sem explicação, sem mensagem, sem botão. E o navegador dele continua batendo no seu servidor a cada 2 segundos, para sempre.</p>
+
+      <span class="rotulo">O que eu faria</span>
+      <p>Um número máximo de tentativas. Estourou, aparece uma mensagem honesta: &ldquo;a análise demorou mais do que o esperado, tente de novo&rdquo;. Melhor uma mensagem ruim do que uma bolinha eterna.</p>
+    </article>
+
+    <article class="ficha g-moderate">
+      <div class="ficha-topo">
+        <h4>9. Clicar &ldquo;Analisar&rdquo; duas vezes mistura os resultados</h4>
+        <span class="chip moderate">moderado</span>
+        <span class="chip etapa">etapa 3</span>
+      </div>
+
+      <span class="rotulo">O que acontece hoje</span>
+      <p>Cada clique em &ldquo;Analisar&rdquo; cria um novo perguntador. Se você clicar de novo enquanto a primeira análise roda, ficam <strong>dois</strong> perguntando ao mesmo tempo &mdash; e os dois escrevem na mesma tela.</p>
+
+      <span class="rotulo">Por que isso é um problema</span>
+      <p>Ganha quem responder por último, não quem você pediu por último. Se a primeira análise (site antigo) demorar mais que a segunda, você vê o relatório do site errado, com a URL certa no campo. Silencioso e confuso.</p>
+
+      <span class="rotulo">O que eu faria</span>
+      <p>Ao começar uma análise nova, cancelar a anterior. É o comportamento que qualquer um espera.</p>
+    </article>
+
+    <article class="ficha g-moderate">
+      <div class="ficha-topo">
+        <h4>10. A barra de progresso não diz a verdade</h4>
+        <span class="chip moderate">moderado</span>
+        <span class="chip etapa">etapa 3</span>
+      </div>
+
+      <span class="rotulo">O que acontece hoje</span>
+      <p>O sistema envia três avisos de progresso: &ldquo;preparando&rdquo;, &ldquo;executando&rdquo; e &ldquo;finalizando&rdquo;. Só que os dois primeiros são disparados <strong>um logo depois do outro</strong>, sem nada acontecendo entre eles, e o terceiro só depois que já acabou tudo.</p>
+
+      <span class="rotulo">Por que isso é um problema</span>
+      <p>É como narrar uma viagem dizendo &ldquo;saindo de casa, chegando no mercado&rdquo; antes de sair, e &ldquo;voltando&rdquo; já em casa. Na prática o usuário vê uma frase congelada por 40 segundos e não sabe se o sistema está trabalhando ou morreu.</p>
+
+      <span class="rotulo">O que eu faria</span>
+      <p>Avisar de verdade em cada etapa real, que já existe marcada no código: abrindo o navegador, carregando a página, verificando acessibilidade, montando o relatório. Nenhuma etapa nova &mdash; só contar a verdade sobre as que já acontecem.</p>
+    </article>
+
+    <article class="ficha g-moderate">
+      <div class="ficha-topo">
+        <h4>11. A ferramenta de acessibilidade tem problemas de acessibilidade</h4>
+        <span class="chip moderate">moderado</span>
+        <span class="chip etapa">etapa 6</span>
+      </div>
+
+      <span class="rotulo">O que acontece hoje</span>
+      <p>Se você clicar em &ldquo;Analisar&rdquo; com o campo vazio, aparece aquela caixinha cinza do navegador (<code>alert</code>). O chat abre sem levar o teclado junto. Mensagem nova da IA não é anunciada para quem usa leitor de tela. Não existe link para pular direto ao conteúdo.</p>
+
+      <span class="rotulo">Por que isso é um problema</span>
+      <p>É o primeiro lugar onde a banca vai cutucar, e é justo: uma ferramenta que audita acessibilidade precisa passar na própria auditoria.</p>
+
+      <span class="rotulo">O que eu faria</span>
+      <p>Corrigir tudo isso e então <strong>rodar o AcessiLab no próprio AcessiLab</strong>, até dar zero. Isso não é só correção &mdash; vira um resultado real, verificável, que você pode mostrar na defesa e citar no artigo.</p>
+    </article>
+  </section>
+
+  <section>
+    <div class="parte">
+      <span class="parte-num">Parte 5</span>
+      <h2>O site está publicado em modo de desenvolvimento</h2>
+    </div>
+
+    <p class="lead">Este merece uma parte só dele, porque é o mais fácil de explicar e o de consequência mais ampla.</p>
+
+    <p>As ferramentas que montam sites têm dois modos.</p>
+
+    <div class="par">
+      <div>
+        <span class="rotulo">modo desenvolvimento</span>
+        <p>Feito para quem programa. Recarrega sozinho ao salvar um arquivo, mantém o código legível para facilitar a caça a erros, e abre canais extras entre o navegador e a máquina.</p>
+      </div>
+      <div class="depois">
+        <span class="rotulo">modo produção</span>
+        <p>Feito para o público. O código é empacotado e comprimido, os canais extras somem, e o resultado são arquivos prontos, bem menores e mais rápidos.</p>
+      </div>
+    </div>
+
+    <p><strong>O servidor da faculdade está rodando o modo de desenvolvimento.</strong> Ele foi feito para rodar na sua máquina, atendendo só você &mdash; não para ficar exposto na internet.</p>
+
+    <div class="alerta">
+      <span class="rotulo">O que isso já causou</span>
+      <p>Ao rodar uma verificação de segurança nas bibliotecas do projeto, apareceram <strong>11 vulnerabilidades conhecidas, 8 delas de gravidade alta</strong>. Três eram do próprio modo de desenvolvimento &mdash; e uma delas permitia <strong>ler arquivos do servidor</strong>.</p>
+      <p>Normalmente essas três quase não importam, justamente porque ninguém deixa o modo de desenvolvimento exposto. No AcessiLab, ele <em>é</em> o que está publicado. Então a falha estava valendo de verdade.</p>
+      <p>Já corrigi as 11 atualizando as bibliotecas. Mas isso é remendo: enquanto o modo de desenvolvimento for quem atende o público, a próxima falha descoberta volta a valer.</p>
+    </div>
+
+    <p>A correção de verdade é trocar para o modo de produção. Foi por isso que eu tirei essa mudança do fim da lista: ela deixou de ser sobre elegância e passou a ser sobre segurança.</p>
+
+    <p>De quebra, o site fica bem mais rápido &mdash; hoje ele entrega mais de 1 MB de código a cada visita, sem compressão nenhuma.</p>
+  </section>
+
+  <section>
+    <div class="parte">
+      <span class="parte-num">Parte 6</span>
+      <h2>O painel do site com os erros circulados</h2>
+    </div>
+
+    <p class="lead">Esta é a sua ideia. Ela é boa, dá para fazer, e tem uma armadilha técnica que eu preciso te mostrar antes &mdash; porque ela decide todo o resto do desenho.</p>
+
+    <h3>O caminho que parece óbvio e não funciona</h3>
+
+    <p>O primeiro instinto de qualquer pessoa é: &ldquo;coloca o site analisado dentro de uma janelinha na página&rdquo;. Essa janelinha existe e se chama <code>iframe</code>.</p>
+
+    <p>Ela não serve aqui, e por <strong>dois</strong> motivos independentes &mdash; consertar um não resolve o outro:</p>
+
+    <ol>
+      <li><strong>A maioria dos sites se recusa a ser embutido.</strong> Google, bancos, portais de notícia: quase todos mandam junto uma instrução dizendo &ldquo;não me coloque dentro de outra página&rdquo;. O navegador obedece e mostra um quadrado vazio. Você já tinha registrado isso no seu <code>contexto.md</code>, e está certo.</li>
+      <li><strong>Mesmo que o site aceitasse, você não conseguiria desenhar nele.</strong> Existe uma regra de segurança da web que impede uma página de mexer no conteúdo de outra que veio de endereço diferente. Ou seja: nada de circular os erros. É exatamente isso que a gente queria fazer, e é exatamente isso que fica proibido.</li>
+    </ol>
+
+    <p>Então o <code>iframe</code> está fora. Não por preguiça &mdash; por impossibilidade.</p>
+
+    <h3>O caminho que funciona</h3>
+
+    <p>A saída é a mesma que ferramentas profissionais usam: <strong>tirar uma foto da página e desenhar por cima da foto.</strong></p>
+
+    <p>O trabalhador já tem a página aberta num navegador de verdade. Então ele pode, sem nenhum custo extra de carregamento:</p>
+
+    <ol>
+      <li>tirar uma foto da página inteira, de cima até embaixo;</li>
+      <li>para cada problema que o AxeCore achou, perguntar ao navegador <em>onde exatamente</em> aquele elemento está na página &mdash; e receber quatro números: distância do topo, da esquerda, largura e altura;</li>
+      <li>mandar a foto e a lista de retângulos para o seu navegador.</li>
+    </ol>
+
+    <p>O frontend então mostra a foto e desenha os retângulos por cima, coloridos pela gravidade. Como é tudo imagem e coordenada, não existe restrição nenhuma: funciona com qualquer site do mundo, inclusive os que recusam <code>iframe</code>.</p>
+
+    <figure>
+      <svg viewBox="0 0 620 210" role="img" aria-labelledby="dtitulo2 ddesc2">
+        <title id="dtitulo2">Comparação entre embutir o site e fotografar o site</title>
+        <desc id="ddesc2">À esquerda, o iframe: o site recusa ser embutido e a regra de mesma origem impede desenhar por cima. À direita, a foto com retângulos desenhados por cima, que funciona para qualquer site.</desc>
+
+        <g font-family="IBM Plex Sans, sans-serif" font-size="11.5">
+
+          <text x="10" y="16" fill="var(--critical)" font-weight="600" font-size="12">Janelinha (iframe) &mdash; não funciona</text>
+          <rect x="10" y="26" width="270" height="130" rx="3" fill="var(--surface-2)" stroke="var(--critical)" stroke-dasharray="5 4"/>
+          <text x="145" y="80" text-anchor="middle" fill="var(--muted)" font-size="11">o site se recusa a aparecer</text>
+          <text x="145" y="99" text-anchor="middle" fill="var(--muted)" font-size="11">e não dá para desenhar nele</text>
+          <text x="10" y="176" fill="var(--muted)" font-size="10.5">Duas barreiras diferentes, nenhuma contornável.</text>
+
+          <text x="330" y="16" fill="var(--ok)" font-weight="600" font-size="12">Foto + retângulos &mdash; funciona</text>
+          <rect x="330" y="26" width="270" height="130" rx="3" fill="var(--surface-2)" stroke="var(--line-strong)"/>
+
+          <rect x="344" y="38" width="150" height="15" rx="2" fill="var(--line)"/>
+          <rect x="344" y="60" width="242" height="9" rx="2" fill="var(--line)"/>
+          <rect x="344" y="74" width="210" height="9" rx="2" fill="var(--line)"/>
+          <rect x="344" y="98" width="90" height="30" rx="2" fill="var(--line)"/>
+          <rect x="450" y="98" width="90" height="30" rx="2" fill="var(--line)"/>
+
+          <rect x="340" y="34" width="158" height="23" rx="2" fill="none" stroke="var(--critical)" stroke-width="2"/>
+          <rect x="340" y="94" width="98" height="38" rx="2" fill="none" stroke="var(--serious)" stroke-width="2"/>
+          <rect x="446" y="94" width="98" height="38" rx="2" fill="none" stroke="var(--minor)" stroke-width="2"/>
+
+          <text x="330" y="176" fill="var(--muted)" font-size="10.5">A foto é só uma imagem. Desenhar por cima é livre.</text>
+        </g>
+      </svg>
+      <figcaption>Os retângulos são desenhados <em>na sua página</em>, por cima de uma imagem &mdash; nunca dentro do site analisado. É isso que torna a ideia possível.</figcaption>
+    </figure>
+
+    <h3>Uma sutileza que quase estraga tudo</h3>
+
+    <p>Tem um detalhe que eu quase deixei passar, e ele é importante para você.</p>
+
+    <p>Para economizar recursos do servidor, o AcessiLab hoje <strong>bloqueia imagens e fontes</strong> enquanto analisa. Faz sentido: o AxeCore olha a estrutura da página, não precisa das fotos carregarem.</p>
+
+    <p>Mas se a foto for tirada nesse estado, ela sai errada &mdash; página sem imagens, sem as fontes certas. Inútil como referência visual.</p>
+
+    <p>A saída ingênua seria parar de bloquear. <strong>Não podemos.</strong> Bloquear ou não bloquear muda como a página é desenhada, e algumas regras do AxeCore dependem justamente disso (a de contraste de cor, por exemplo). Mudar isso mudaria os números medidos &mdash; e esses números já estão publicados nos seus três documentos.</p>
+
+    <div class="nota">
+      <span class="rotulo">A solução</span>
+      <p>Tirar a foto <strong>depois</strong> que o AxeCore terminou, numa segunda passada com as imagens liberadas. A análise acontece exatamente como sempre aconteceu, os números não mudam em nada, e a foto sai bonita. Custa alguns segundos a mais &mdash; e só quando o painel estiver aberto.</p>
+    </div>
+
+    <h3>Como eu proponho construir</h3>
+
+    <p>Em duas partes, para você poder ver funcionando antes de eu ir mais fundo:</p>
+
+    <div class="tabela-caixa">
+      <table>
+        <thead>
+          <tr><th>Parte</th><th>O que entrega</th><th>Por quê nessa ordem</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>A</strong></td>
+            <td>O painel abre e fecha, mostra a foto da página e os retângulos coloridos por gravidade.</td>
+            <td>É o coração da ideia. Se isso funcionar bem, o resto é acabamento.</td>
+          </tr>
+          <tr>
+            <td><strong>B</strong></td>
+            <td>Ligação nos dois sentidos: clicar num erro da lista destaca o retângulo na foto; clicar num retângulo abre o erro correspondente.</td>
+            <td>É o que transforma a foto numa ferramenta de verdade, e não numa figura enfeitando a tela.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>O painel abre e fecha como você pediu, e ele <strong>lembra</strong> se você deixou aberto ou fechado. Fechado por padrão na primeira visita &mdash; assim quem só quer o relatório não paga o custo da foto.</p>
+
+    <h3>O que me preocupa nisso</h3>
+
+    <p>Sendo honesto com os custos, porque essa é a mudança mais pesada que você já pediu:</p>
+
+    <ul>
+      <li><strong>Peso.</strong> A foto de uma página longa pode passar de 5 MB. Não dá para enviar isso junto do relatório &mdash; entupiria a memória do servidor. Vou guardar a imagem à parte e entregar só quando o painel abrir.</li>
+      <li><strong>Memória.</strong> Fotografar página inteira consome RAM, e o servidor da faculdade é compartilhado. Vou limitar a altura máxima da foto.</li>
+      <li><strong>Limpeza.</strong> Foto guardada precisa ser apagada depois, senão o disco enche em silêncio.</li>
+      <li><strong>Nem todo erro tem lugar na tela.</strong> Alguns problemas de acessibilidade são de elementos invisíveis &mdash; um campo escondido, um atributo faltando na estrutura. Esses não têm retângulo para desenhar. A lista continua sendo a fonte completa; a foto mostra o que dá para mostrar. Vou deixar isso explícito na interface, para ninguém achar que sumiu erro.</li>
+    </ul>
+
+    <p>Nada disso impede a ideia. São coisas para acertar de primeira em vez de descobrir depois.</p>
+  </section>
+
+  <section>
+    <div class="parte">
+      <span class="parte-num">Parte 7</span>
+      <h2>O que já está pronto</h2>
+    </div>
+
+    <p>Isso já foi feito e está numa ramificação separada, esperando você conferir. Nada disso mudou o comportamento do sistema &mdash; o objetivo era construir a rede de proteção <em>antes</em> de mexer no resto.</p>
+
+    <article class="ficha">
+      <div class="ficha-topo">
+        <h4>66 testes automáticos</h4>
+        <span class="chip ok">feito</span>
+      </div>
+      <p>Um teste é um pedacinho de código que confere se outro pedaço faz o que deveria. Rodam todos em 1,3 segundo, sem precisar de internet e sem gastar sua cota do Gemini.</p>
+      <p>Eles servem de rede: se eu mexer em alguma coisa e quebrar outra sem perceber, um teste falha e aponta o lugar exato. Três deles são especiais &mdash; documentam defeitos que <em>ainda existem</em> e vão falhar de propósito quando o defeito for corrigido, com uma mensagem explicando o que fazer.</p>
+      <p>E eu conferi que os testes servem para alguma coisa: quebrei o código de propósito duas vezes e verifiquei que eles acusaram.</p>
+    </article>
+
+    <article class="ficha">
+      <div class="ficha-topo">
+        <h4>Um comando que confere tudo</h4>
+        <span class="chip ok">feito</span>
+      </div>
+      <p>Você roda <code>scripts\verificar.ps1</code> e ele prepara o ambiente sozinho, roda os testes, o corretor de estilo e a montagem do site. No fim diz &ldquo;TUDO CERTO&rdquo; ou lista o que falhou, com uma dica em cada linha.</p>
+      <p>É o que você usa antes de aprovar qualquer mudança minha.</p>
+    </article>
+
+    <article class="ficha">
+      <div class="ficha-topo">
+        <h4>Limpeza e documentação</h4>
+        <span class="chip ok">feito</span>
+      </div>
+      <p>Removi dois arquivos que não eram usados por ninguém e uma biblioteca instalada à toa. Criei um modelo de configuração (<code>.env.example</code>) explicando cada ajuste do sistema &mdash; hoje essa informação só existia espalhada no código.</p>
+      <p>Também achei um documento seu sobre o chat que descrevia 8 arquivos e 3 bibliotecas que nunca chegaram a existir. Não apaguei: marquei como projeto futuro, para não te confundir depois.</p>
+    </article>
+
+    <p>Falta uma coisa da Etapa 0, e ela depende de você: travar as versões das bibliotecas do backend. Hoje elas estão sem versão nenhuma, o que significa que reconstruir o sistema no servidor pode trazer uma versão nova e incompatível &mdash; possivelmente na véspera da apresentação. Para travar nas versões <em>que comprovadamente funcionam</em>, preciso que você rode <code>docker compose exec backend pip freeze</code> no servidor e me mande o resultado.</p>
+  </section>
+
+  <section>
+    <div class="parte">
+      <span class="parte-num">Parte 8</span>
+      <h2>A rede da faculdade</h2>
+    </div>
+
+    <p>Você mencionou que o site não funciona na rede da faculdade e que isso fica para depois. Combinado &mdash; fica registrado aqui para não se perder.</p>
+
+    <p>Só um palpite para quando a gente chegar nisso: provavelmente <strong>não é nada no seu código</strong>. O AcessiLab é publicado na porta <code>8081</code>, que não é uma porta comum de site (as comuns são 80 e 443). Rede corporativa e de faculdade costuma bloquear portas fora do padrão, e o sintoma é exatamente esse: funciona de casa e do celular, não funciona no wi-fi da instituição.</p>
+
+    <p>Dá para confirmar em poucos minutos quando você quiser, e a saída costuma ser pedir liberação ao setor de TI ou publicar também numa porta padrão. Mas é conversa para outro dia.</p>
+  </section>
+
+  <section id="glossario">
+    <div class="parte">
+      <span class="parte-num">Consulta</span>
+      <h2>Glossário</h2>
+    </div>
+
+    <p>As palavras que apareceram aqui, em uma frase cada.</p>
+
+    <div class="glossario">
+      <details>
+        <summary>API</summary>
+        <p>O programa que fica escutando pedidos vindos do navegador e respondendo. No AcessiLab é o que atende <code>/analisar</code> e <code>/chat</code>.</p>
+      </details>
+      <details>
+        <summary>Fila</summary>
+        <p>Lista de tarefas esperando a vez. Existe porque análise é pesada: se todos os pedidos rodassem juntos, o servidor cairia.</p>
+      </details>
+      <details>
+        <summary>Trabalhador (worker)</summary>
+        <p>Programa separado da API que pega tarefas da fila e executa. No AcessiLab ele atende 2 por vez.</p>
+      </details>
+      <details>
+        <summary>Navegador invisível (headless)</summary>
+        <p>Um Chrome completo rodando sem janela na tela. Necessário porque muitos sites só montam o conteúdo depois que o JavaScript roda.</p>
+      </details>
+      <details>
+        <summary>AxeCore</summary>
+        <p>A biblioteca que percorre a página já montada e aponta o que está fora das regras de acessibilidade. É o coração do produto.</p>
+      </details>
+      <details>
+        <summary>SSRF</summary>
+        <p>Falha em que alguém usa o seu sistema para acessar endereços que só ele alcança &mdash; como a rede interna da faculdade. É o problema nº 1.</p>
+      </details>
+      <details>
+        <summary>Rede interna</summary>
+        <p>Endereços que só existem dentro de um lugar, como <code>192.168.0.1</code>. Não são alcançáveis pela internet &mdash; mas são alcançáveis pelo servidor.</p>
+      </details>
+      <details>
+        <summary>iframe</summary>
+        <p>Uma janelinha que mostra outro site dentro da sua página. A maioria dos sites recusa aparecer assim, e não dá para desenhar dentro dela.</p>
+      </details>
+      <details>
+        <summary>Índice (banco de dados)</summary>
+        <p>Um atalho de busca. Sem ele o banco lê a tabela inteira toda vez, o que piora conforme a tabela cresce.</p>
+      </details>
+      <details>
+        <summary>Ramificação (branch)</summary>
+        <p>Uma cópia paralela do projeto onde eu trabalho sem tocar na versão que funciona. Só depois de você aprovar ela vira oficial.</p>
+      </details>
+      <details>
+        <summary>Teste automático</summary>
+        <p>Código que confere se outro código faz o que deveria. Roda em segundos e avisa quando alguma coisa quebrou.</p>
+      </details>
+      <details>
+        <summary>Modo desenvolvimento e modo produção</summary>
+        <p>Dois jeitos de rodar o site: um feito para programar (recarrega sozinho, código aberto), outro feito para o público (empacotado, comprimido, mais seguro).</p>
+      </details>
+      <details>
+        <summary>Vulnerabilidade</summary>
+        <p>Uma falha já conhecida e catalogada de uma biblioteca. Existem listas públicas, e dá para conferir automaticamente se o seu projeto usa alguma versão afetada.</p>
+      </details>
+      <details>
+        <summary>CORS</summary>
+        <p>Regra que define quais sites podem chamar a sua API. Hoje está aberta para qualquer um; o certo é listar só os endereços do próprio AcessiLab.</p>
+      </details>
+    </div>
+  </section>
+
+  <section>
+    <div class="parte">
+      <span class="parte-num">Parte 9</span>
+      <h2>O que eu preciso de você</h2>
+    </div>
+
+    <ol class="acoes">
+      <li><span class="n">01</span><span><strong>Ler isto e me dizer o que não ficou claro.</strong> Se alguma parte continuar confusa, é porque eu escrevi mal &mdash; me fala qual e eu reescrevo.</span></li>
+      <li><span class="n">02</span><span><strong>Rodar <code>scripts\verificar.ps1</code></strong> e me contar se deu &ldquo;TUDO CERTO&rdquo;. É o que libera a Etapa 0.</span></li>
+      <li><span class="n">03</span><span><strong>Rodar <code>docker compose exec backend pip freeze</code> no servidor</strong> e colar aqui. É o único item que falta da Etapa 0.</span></li>
+      <li><span class="n">04</span><span><strong>Me dizer a data da defesa.</strong> Isso decide o quanto dá para fazer com calma e o que fica de fora.</span></li>
+      <li><span class="n">05</span><span><strong>Confirmar a ordem.</strong> Minha proposta: a proteção contra o problema nº 1 primeiro, sozinha numa ramificação, porque é o mais delicado. Depois o painel do site, que é o que você mais quer ver.</span></li>
+    </ol>
+
+    <div class="fim">
+      <p>Nada entra na versão principal sem você aprovar. Se algo der errado, um comando devolve tudo ao estado anterior. É para ser assim mesmo: sem pressa, uma peça de cada vez.</p>
+    </div>
+  </section>
+
+</div>
