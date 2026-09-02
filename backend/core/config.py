@@ -27,6 +27,21 @@ def _get_env_int(name: str, default: int) -> int:
         return default
 
 
+def _get_env_bool(name: str, default: bool = False) -> bool:
+    """
+    Lê uma variável de ambiente como sim/não.
+
+    Aceita as formas que uma pessoa escreveria num `.env` sem consultar
+    documentação: 1, true, yes, sim, on. Qualquer outra coisa é falso.
+    """
+    value = os.getenv(name)
+
+    if value is None:
+        return default
+
+    return value.strip().lower() in ("1", "true", "yes", "sim", "on")
+
+
 def _get_env_list(name: str, default: str) -> List[str]:
     """
     Lê uma variável de ambiente separada por vírgula e transforma em lista.
@@ -58,6 +73,9 @@ class Settings:
     # Redis / Celery
     redis_url: str
 
+    # Modo sem fila, apenas para desenvolvimento local sem Docker.
+    executar_sem_fila: bool
+
     # MongoDB
     mongo_uri: str
     mongo_db_name: str
@@ -74,11 +92,24 @@ class Settings:
     # CORS
     cors_origins: List[str]
 
+    # Limite de uso por visitante (Etapa 1.2)
+    rate_limit_analises: int
+    rate_limit_analises_janela_s: int
+    rate_limit_chat: int
+    rate_limit_chat_janela_s: int
+
+    # Limites de tamanho de entrada (Etapa 1.3)
+    max_caracteres_url: int
+    max_caracteres_mensagem_chat: int
+
 
 settings = Settings(
     environment=_get_env("ENVIRONMENT", "development"),
 
     redis_url=_get_env("REDIS_URL", "redis://redis:6379/0"),
+
+    # NUNCA ligar em produção. Ver o comentário em celery_app.py.
+    executar_sem_fila=_get_env_bool("EXECUTAR_SEM_FILA", False),
 
     mongo_uri=_get_env("MONGO_URI", ""),
     mongo_db_name=_get_env("MONGO_DB_NAME", "waveclone_db"),
@@ -96,5 +127,22 @@ settings = Settings(
         "image,media,font,websocket"
     ),
 
-    cors_origins=_get_env_list("CORS_ORIGINS", "*"),
+    # Antes o padrão era "*", que autoriza qualquer site a chamar esta API.
+    # Em produção tudo passa pelo Nginx na mesma origem, então requisição do
+    # próprio frontend nem usa CORS — fechar o padrão não quebra nada e evita
+    # que a API fique aberta por descuido.
+    cors_origins=_get_env_list(
+        "CORS_ORIGINS",
+        "http://localhost:5173,http://localhost:8081",
+    ),
+
+    # Generosos de propósito: ninguém usando o site normalmente esbarra neles.
+    # Servem contra script automatizado, não contra pessoa.
+    rate_limit_analises=_get_env_int("RATE_LIMIT_ANALISES", 10),
+    rate_limit_analises_janela_s=_get_env_int("RATE_LIMIT_ANALISES_JANELA_S", 600),
+    rate_limit_chat=_get_env_int("RATE_LIMIT_CHAT", 20),
+    rate_limit_chat_janela_s=_get_env_int("RATE_LIMIT_CHAT_JANELA_S", 600),
+
+    max_caracteres_url=_get_env_int("MAX_CARACTERES_URL", 2048),
+    max_caracteres_mensagem_chat=_get_env_int("MAX_CARACTERES_MENSAGEM_CHAT", 2000),
 )

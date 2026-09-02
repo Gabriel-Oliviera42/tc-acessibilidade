@@ -1,12 +1,14 @@
 """
 Testes da validacao de URL feita em services/analyzer_service.py.
 
-Por que estes testes existem AGORA, antes da Etapa 1:
+Estes testes nasceram na Etapa 0, antes da protecao existir, registrando o que
+a validacao ja recusava. Isso garantiu que a Etapa 1.1 fosse um ACRESCIMO e nao
+uma troca que deixasse passar algo antes barrado -- e de fato nenhuma das
+recusas antigas se perdeu.
 
-A Etapa 1.1 do PLANO_MELHORIAS.md vai adicionar protecao contra SSRF exatamente
-neste ponto do codigo. Estes testes registram o que a validacao ja recusa hoje,
-para garantir que a nova protecao seja um ACRESCIMO e nao uma troca que deixe
-passar algo que antes era barrado.
+A regra de SSRF em si vive em core/url_guard.py e e testada em detalhe no
+test_url_guard.py, sem rede. Aqui o foco e a integracao: a validacao esta
+mesmo ligada no caminho real da analise?
 
 Detalhe importante: `executar_analise_completa` valida a URL ANTES de abrir o
 navegador. Por isso estes testes rodam de verdade contra o codigo de producao
@@ -74,7 +76,7 @@ def test_recusa_url_sem_dominio(url):
 
 
 # ---------------------------------------------------------------------------
-# Buraco conhecido, a ser fechado na Etapa 1.1
+# Protecao contra SSRF ligada no caminho real (Etapa 1.1)
 # ---------------------------------------------------------------------------
 
 class _NavegadorProibido(Exception):
@@ -111,30 +113,31 @@ def bloquear_navegador(monkeypatch):
         "http://[::1]/",
     ],
 )
-def test_hoje_enderecos_internos_PASSAM_na_validacao(url, bloquear_navegador):
+def test_enderecos_internos_sao_recusados_antes_do_navegador(url, bloquear_navegador):
     """
-    Este teste documenta um PROBLEMA, nao uma qualidade.
+    A protecao contra SSRF da Etapa 1.1, verificada de ponta a ponta.
 
-    Hoje a validacao aprova enderecos internos: ela so olha o esquema e a
-    existencia de dominio. Na pratica isso e o SSRF descrito na Etapa 1.1 do
-    PLANO_MELHORIAS.md, e permite usar o AcessiLab como sonda da rede interna
-    da faculdade.
+    Ate a Etapa 0 este teste existia invertido, documentando o defeito: estas
+    mesmas URLs passavam pela validacao e chegavam a abrir o navegador. Agora
+    ele verifica a correcao.
 
     Como a prova funciona: o Playwright foi trocado por uma sentinela que
-    sempre estoura. Se o resultado for "erro_interno_motor", quer dizer que a
-    execucao passou pela validacao e chegou a tentar abrir o navegador — ou
-    seja, a URL interna foi aceita.
+    sempre estoura, e o erro dela seria "erro_interno_motor". Como nenhuma
+    destas URLs produz esse codigo, nenhuma chegou perto do navegador: foram
+    barradas antes, que e o ponto.
 
-    QUANDO A ETAPA 1.1 FOR IMPLEMENTADA, ESTE TESTE DEVE FALHAR.
-    A acao correta nao e apagar a assercao, e sim trocar este teste por um que
-    exija codigo_erro == "url_bloqueada" para cada uma destas URLs.
+    Sobre "redis": o codigo varia com o ambiente, e os dois estao corretos.
+    Dentro do Docker o nome resolve para um IP privado e vira "url_bloqueada";
+    numa maquina comum ele nao resolve e vira "dominio_nao_encontrado". Os dois
+    recusam a analise, que e o que importa.
     """
     resultado = analisar(url)
 
-    assert resultado["codigo_erro"] == "erro_interno_motor", (
-        "A Etapa 1.1 (protecao contra SSRF) parece ter sido implementada, porque "
-        f"a URL interna {url} nao chegou mais ate o navegador. "
-        "Atualize este teste: ele existia para documentar o problema, nao a solucao."
+    assert resultado["status"] == "erro"
+    assert resultado["codigo_erro"] in ("url_bloqueada", "dominio_nao_encontrado"), (
+        f"A URL interna {url} devolveu '{resultado['codigo_erro']}'. "
+        "Se for 'erro_interno_motor', a protecao contra SSRF parou de funcionar: "
+        "a execucao chegou ate o navegador."
     )
 
 
@@ -173,10 +176,28 @@ def test_erro_de_analise_tem_o_formato_que_o_frontend_espera():
     )
 
 
-def test_detalhe_tecnico_e_opcional():
-    erro = montar_erro_analise("codigo", "Mensagem.")
+def test_detalhe_tecnico_nunca_vai_para_o_navegador():
+    """
+    O detalhe tecnico continua sendo recebido pela funcao -- e registrado no log
+    do servidor -- mas nao pode aparecer na resposta HTTP.
 
-    assert erro["detalhe_tecnico"] == ""
+    Motivo: texto cru de excecao costuma revelar caminho de arquivo, nome e
+    versao de biblioteca. Isso e informacao de graca para quem quer atacar, e
+    contraria a regra do AGENTS.md de que detalhe tecnico vai para o log.
+    """
+    erro = montar_erro_analise(
+        "codigo",
+        "Mensagem.",
+        "Traceback: /app/services/analyzer_service.py linha 42",
+    )
+
+    assert "detalhe_tecnico" not in erro, (
+        "O detalhe tecnico voltou a ser enviado ao navegador."
+    )
+
+    valores = " ".join(str(v) for v in erro.values())
+    assert "Traceback" not in valores
+    assert "/app/" not in valores
 
 
 def test_mensagem_de_erro_nao_vaza_termo_tecnico_para_o_usuario():

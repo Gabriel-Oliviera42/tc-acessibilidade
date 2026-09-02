@@ -1,3 +1,4 @@
+import asyncio
 import json
 import time
 import urllib.parse
@@ -8,6 +9,7 @@ from playwright.async_api import async_playwright, TimeoutError as PlaywrightTim
 
 from core.config import settings
 from core.logging_config import get_logger
+from core.url_guard import validar_url_para_analise
 from database import colecao_analises
 
 
@@ -27,12 +29,22 @@ MENSAGEM_ERRO_ANALISE = (
 
 
 def montar_erro_analise(codigo: str, mensagem: str, detalhe_tecnico: str = "") -> dict:
+    """
+    Monta o erro que vai para o navegador do usuario.
+
+    `detalhe_tecnico` e recebido de proposito, mas NAO entra no retorno: ele e
+    registrado no log do servidor, onde e util para quem mantem o sistema, e
+    fica fora da resposta HTTP, onde so serviria para informar quem quer atacar.
+    Regra do AGENTS.md: "detalhes tecnicos devem aparecer nos logs".
+    """
+    if detalhe_tecnico:
+        logger.warning(f"[{codigo}] detalhe tecnico (nao enviado ao usuario): {detalhe_tecnico}")
+
     return {
         "status": "erro",
         "codigo_erro": codigo,
         "mensagem": mensagem,
         "error": mensagem,
-        "detalhe_tecnico": detalhe_tecnico,
     }
 
 
@@ -42,22 +54,22 @@ async def executar_analise_completa(url: str):
     log_motor("Iniciando analise")
     log_motor(f"URL solicitada: {url}")
 
+    # A resolucao de DNS e bloqueante; roda fora do laco de eventos para nao
+    # travar o worker enquanto espera a resposta do servidor de nomes.
+    validacao = await asyncio.to_thread(validar_url_para_analise, url)
+
+    if not validacao.permitido:
+        log_motor(
+            f"ABORTADO na validacao [{validacao.codigo}]. "
+            f"Enderecos resolvidos: {validacao.enderecos_resolvidos or 'nenhum'}"
+        )
+        return montar_erro_analise(validacao.codigo, validacao.mensagem)
+
     parsed_url = urllib.parse.urlparse(url)
-    if parsed_url.scheme not in ["http", "https"]:
-        log_motor("ABORTADO: esquema HTTP/HTTPS ausente.")
-        return montar_erro_analise(
-            "url_sem_protocolo",
-            "A URL precisa comecar com http:// ou https://.",
-        )
-
-    if not parsed_url.netloc:
-        log_motor("ABORTADO: dominio ausente ou URL incompleta.")
-        return montar_erro_analise(
-            "url_incompleta",
-            "A URL parece estar incompleta. Confira o endereco e tente novamente.",
-        )
-
-    log_motor(f"URL validada. Dominio alvo: {parsed_url.netloc}")
+    log_motor(
+        f"URL validada. Dominio alvo: {parsed_url.netloc} "
+        f"-> {', '.join(validacao.enderecos_resolvidos)}"
+    )
 
     try:
         async with async_playwright() as p:
@@ -75,11 +87,35 @@ async def executar_analise_completa(url: str):
 
             log_motor(f"Navegador isolado com sucesso! (Criado em: {time.time() - t_passo:.3f}s)")
 
+            # Registra tentativas de sair para endereco interno via
+            # redirecionamento. Ler depois do goto para montar a resposta.
+            redirecionamentos_bloqueados = []
+
             async def interceptar_rotas(route):
-                if route.request.resource_type in settings.blocked_resource_types:
+                requisicao = route.request
+
+                if requisicao.resource_type in settings.blocked_resource_types:
                     await route.abort()
-                else:
-                    await route.continue_()
+                    return
+
+                # Um site publico pode responder "302 -> http://169.254.169.254".
+                # A validacao inicial nao ve isso, porque so olhou a URL digitada.
+                # Cada navegacao nova e revalidada aqui, antes de sair o pedido.
+                if requisicao.is_navigation_request():
+                    checagem = await asyncio.to_thread(
+                        validar_url_para_analise, requisicao.url
+                    )
+
+                    if not checagem.permitido:
+                        redirecionamentos_bloqueados.append(requisicao.url)
+                        log_motor(
+                            f"REDIRECIONAMENTO BLOQUEADO [{checagem.codigo}]: "
+                            f"{requisicao.url}"
+                        )
+                        await route.abort()
+                        return
+
+                await route.continue_()
 
             await page.route("**/*", interceptar_rotas)
 
@@ -105,12 +141,44 @@ async def executar_analise_completa(url: str):
                     ),
                 )
             except Exception as e:
+                # Abortar um redirecionamento faz o proprio goto falhar. Se foi
+                # a nossa protecao que abortou, o usuario merece saber o motivo
+                # real em vez da mensagem generica de falha de rede.
+                if redirecionamentos_bloqueados:
+                    log_motor(
+                        "ABORTADO: o site redirecionou para endereco interno "
+                        f"({redirecionamentos_bloqueados[-1]})."
+                    )
+                    await browser.close()
+                    return montar_erro_analise(
+                        "url_bloqueada",
+                        (
+                            "Este site redireciona para um endereco de rede interna, "
+                            "que nao pode ser analisado."
+                        ),
+                    )
+
                 log_motor(f"FALHA DE REDE: {str(e)}")
                 await browser.close()
                 return montar_erro_analise(
                     "falha_acesso_site",
                     MENSAGEM_ERRO_ANALISE,
                     str(e),
+                )
+
+            # Ultima linha de defesa: mesmo com tudo acima, confere onde a
+            # pagina realmente parou depois da cadeia de redirecionamentos.
+            checagem_final = await asyncio.to_thread(validar_url_para_analise, page.url)
+
+            if not checagem_final.permitido:
+                log_motor(f"ABORTADO: URL final e interna ({page.url}).")
+                await browser.close()
+                return montar_erro_analise(
+                    "url_bloqueada",
+                    (
+                        "Este site redireciona para um endereco de rede interna, "
+                        "que nao pode ser analisado."
+                    ),
                 )
 
             status_http = resposta_pagina.status if resposta_pagina else 0

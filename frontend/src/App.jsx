@@ -9,6 +9,25 @@ import ProjectFooter from './components/ProjectFooter'
 import UrlAnalyzerForm from './components/UrlAnalyzerForm'
 import { Camera, CheckCircle2, ListChecks, WandSparkles } from 'lucide-react'
 
+// O backend responde com uma mensagem pronta para o usuario em varios casos:
+// limite de uso (429), fila fora do ar (503) e erro de validacao (422).
+// Sem isto, todos eles virariam "Erro ao conectar com o servidor" na tela,
+// escondendo justamente a explicacao que ajudaria a pessoa.
+function mensagemDeErro(error, padrao) {
+  const dados = error?.response?.data
+
+  if (typeof dados?.mensagem === 'string' && dados.mensagem.trim()) {
+    return dados.mensagem
+  }
+
+  // Formato de erro de validacao do FastAPI.
+  if (Array.isArray(dados?.detail) && dados.detail.length > 0) {
+    return 'Confira o que foi enviado: algum campo esta vazio ou longo demais.'
+  }
+
+  return padrao
+}
+
 function App() {
   const [url, setUrl] = useState('')
   const [resultado, setResultado] = useState(null)
@@ -116,7 +135,9 @@ function App() {
       }
     } catch (error) {
       console.error(error)
-      setErroBackend('Erro ao conectar com o servidor Python.')
+      setErroBackend(
+        mensagemDeErro(error, 'Nao foi possivel falar com o servidor. Tente novamente.')
+      )
     } finally {
       setCarregando(false)
       setStatusAnalise('')
@@ -141,7 +162,10 @@ function App() {
       setMensagens(prev => [...prev, { autor: 'ia', texto: textoParaMostrar }])
     } catch (error) {
       console.error(error)
-      setMensagens(prev => [...prev, { autor: 'ia', texto: 'Erro de conexao com a IA.' }])
+      setMensagens(prev => [
+        ...prev,
+        { autor: 'ia', texto: mensagemDeErro(error, 'Erro de conexao com a IA.') },
+      ])
     } finally {
       setChatCarregando(false)
     }

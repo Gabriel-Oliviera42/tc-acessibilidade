@@ -1,0 +1,338 @@
+"""
+Testes das rotas HTTP de main.py.
+
+Diferente dos outros arquivos, aqui a aplicacao e exercitada de verdade pelo
+cliente de teste do FastAPI: a requisicao passa por validacao de corpo,
+limitador de uso e serializacao da resposta, exatamente como aconteceria com um
+navegador de verdade.
+
+O que NAO acontece: nada e enfileirado no Redis nem enviado ao Gemini. O envio
+para a fila e substituido por um dublê, e a chave da IA fica vazia por conta da
+fixture `ambiente_limpo` do conftest.
+"""
+
+import pytest
+from fastapi.testclient import TestClient
+
+import main
+from core.config import settings
+
+
+@pytest.fixture
+def cliente(monkeypatch):
+    """
+    Aplicacao pronta para teste, com a fila substituida e os limitadores zerados.
+
+    Zerar os limitadores entre testes e essencial: sem isso, o primeiro teste
+    que estourasse o limite faria todos os seguintes falharem por tabela.
+    """
+    class TarefaFalsa:
+        id = "ticket-de-teste-123"
+
+    def enfileirar_falso(_url):
+        return TarefaFalsa()
+
+    monkeypatch.setattr(main.tarefa_analisar_site, "delay", enfileirar_falso)
+
+    main.limitador_analises.limpar_tudo()
+    main.limitador_chat.limpar_tudo()
+
+    with TestClient(main.app) as c:
+        yield c
+
+    main.limitador_analises.limpar_tudo()
+    main.limitador_chat.limpar_tudo()
+
+
+def analisar(cliente, url="https://example.com", ip="203.0.113.10"):
+    return cliente.post("/analisar", json={"url": url}, headers={"x-real-ip": ip})
+
+
+# ---------------------------------------------------------------------------
+# Caminho feliz
+# ---------------------------------------------------------------------------
+
+def test_home_responde(cliente):
+    resposta = cliente.get("/")
+
+    assert resposta.status_code == 200
+
+
+def test_analisar_devolve_ticket(cliente):
+    resposta = analisar(cliente)
+
+    assert resposta.status_code == 200
+
+    corpo = resposta.json()
+    assert corpo["ticket_id"] == "ticket-de-teste-123"
+    assert corpo["estado"] == "RECEIVED"
+    assert corpo["mensagem"].strip() != ""
+
+
+# ---------------------------------------------------------------------------
+# Limite de tamanho da entrada (Etapa 1.3)
+# ---------------------------------------------------------------------------
+
+def test_url_gigante_e_recusada_antes_de_entrar_na_fila(cliente):
+    """
+    Sem limite, um corpo de vários MB seria aceito, enfileirado e carregado na
+    memória do worker.
+    """
+    url_gigante = "https://exemplo.com/" + ("a" * (settings.max_caracteres_url + 10))
+
+    resposta = analisar(cliente, url=url_gigante)
+
+    assert resposta.status_code == 422
+
+
+def test_mensagem_gigante_no_chat_e_recusada_antes_de_ir_ao_gemini(cliente):
+    """
+    Esta e a protecao da cota pessoal da chave do Gemini: texto enorme nao
+    chega nem a ser enviado.
+    """
+    texto = "a" * (settings.max_caracteres_mensagem_chat + 1)
+
+    resposta = cliente.post("/chat", json={"mensagem": texto})
+
+    assert resposta.status_code == 422
+
+
+def test_mensagem_vazia_no_chat_e_recusada(cliente):
+    resposta = cliente.post("/chat", json={"mensagem": ""})
+
+    assert resposta.status_code == 422
+
+
+def test_url_no_tamanho_limite_ainda_passa(cliente):
+    """
+    Confere que o limite nao esta apertado demais: exatamente no maximo, passa.
+    """
+    base = "https://exemplo.com/"
+    url = base + "a" * (settings.max_caracteres_url - len(base))
+
+    assert len(url) == settings.max_caracteres_url
+    assert analisar(cliente, url=url).status_code == 200
+
+
+# ---------------------------------------------------------------------------
+# Limite de uso (Etapa 1.2)
+# ---------------------------------------------------------------------------
+
+def test_analises_sao_bloqueadas_ao_passar_do_limite(cliente):
+    for i in range(settings.rate_limit_analises):
+        assert analisar(cliente).status_code == 200, f"pedido {i + 1} deveria passar"
+
+    resposta = analisar(cliente)
+
+    assert resposta.status_code == 429
+
+
+def test_resposta_de_limite_traz_mensagem_amigavel_e_retry_after(cliente):
+    for _ in range(settings.rate_limit_analises):
+        analisar(cliente)
+
+    resposta = analisar(cliente)
+    corpo = resposta.json()
+
+    assert resposta.status_code == 429
+    assert "Retry-After" in resposta.headers
+    assert int(resposta.headers["Retry-After"]) > 0
+
+    assert corpo["codigo_status"] == "limite_de_uso"
+
+    mensagem = corpo["mensagem"].lower()
+    assert mensagem.strip() != ""
+    for jargao in ["rate limit", "429", "throttle", "quota", "exception"]:
+        assert jargao not in mensagem, f"a mensagem vaza o jargao '{jargao}'"
+
+
+def test_o_limite_e_por_visitante_e_nao_global(cliente):
+    """
+    O erro mais grave possivel neste recurso seria um visitante abusado
+    derrubar o site para todos os outros.
+    """
+    for _ in range(settings.rate_limit_analises):
+        analisar(cliente, ip="203.0.113.10")
+
+    assert analisar(cliente, ip="203.0.113.10").status_code == 429
+    assert analisar(cliente, ip="198.51.100.20").status_code == 200
+
+
+def test_limite_do_chat_e_separado_do_limite_de_analises(cliente):
+    """
+    Gastar as analises nao pode bloquear o chat: sao custos diferentes.
+    """
+    for _ in range(settings.rate_limit_analises):
+        analisar(cliente)
+
+    assert analisar(cliente).status_code == 429
+
+    resposta = cliente.post(
+        "/chat",
+        json={"mensagem": "como corrijo um alt de imagem?"},
+        headers={"x-real-ip": "203.0.113.10"},
+    )
+
+    assert resposta.status_code == 200
+
+
+def test_pedido_bloqueado_nao_entra_na_fila(cliente, monkeypatch):
+    """
+    O limite precisa agir ANTES de enfileirar. Se enfileirasse e so depois
+    recusasse, o servidor ainda pagaria o custo da analise.
+    """
+    enfileirados = []
+
+    class TarefaFalsa:
+        id = "x"
+
+    monkeypatch.setattr(
+        main.tarefa_analisar_site,
+        "delay",
+        lambda url: (enfileirados.append(url), TarefaFalsa())[1],
+    )
+
+    for _ in range(settings.rate_limit_analises):
+        analisar(cliente)
+
+    quantidade_antes = len(enfileirados)
+
+    analisar(cliente)
+
+    assert len(enfileirados) == quantidade_antes, (
+        "Um pedido bloqueado pelo limite ainda foi enfileirado."
+    )
+
+
+# ---------------------------------------------------------------------------
+# Chat sem chave configurada
+# ---------------------------------------------------------------------------
+
+def test_chat_sem_chave_responde_erro_amigavel_e_nao_500(cliente):
+    """
+    Um dos casos ruins de uso listados no AGENTS.md: IA sem chave configurada.
+    A resposta precisa ser 200 com aviso, e nao erro do servidor.
+    """
+    resposta = cliente.post(
+        "/chat",
+        json={"mensagem": "oi"},
+        headers={"x-real-ip": "203.0.113.99"},
+    )
+
+    assert resposta.status_code == 200
+
+    dados = resposta.json()["resposta"]
+    assert dados["status"] == "erro"
+    assert dados["mensagem"].strip() != ""
+
+
+# ---------------------------------------------------------------------------
+# Contrato do status, visto pela rota de verdade
+# ---------------------------------------------------------------------------
+
+class _EstadoFalso:
+    """Dublê de AsyncResult, para testar a rota sem precisar de um Redis vivo."""
+
+    def __init__(self, estado, info=None):
+        self._estado = estado
+        self.info = info
+
+    @property
+    def state(self):
+        if isinstance(self._estado, Exception):
+            raise self._estado
+        return self._estado
+
+    @property
+    def result(self):
+        return self.info
+
+
+def _fixar_estado(monkeypatch, estado, info=None):
+    monkeypatch.setattr(
+        main,
+        "AsyncResult",
+        lambda ticket_id, app=None: _EstadoFalso(estado, info),
+    )
+
+
+def test_status_de_ticket_desconhecido_responde_aguardando_fila(cliente, monkeypatch):
+    """
+    Um ticket que nunca existiu aparece como PENDING no Celery. A rota precisa
+    responder normalmente, com o contrato completo, em vez de estourar.
+    """
+    _fixar_estado(monkeypatch, "PENDING")
+
+    resposta = cliente.get("/analisar/status/ticket-que-nao-existe")
+
+    assert resposta.status_code == 200
+
+    corpo = resposta.json()
+    for campo in ["estado", "codigo_status", "status", "mensagem", "etapa"]:
+        assert campo in corpo
+
+    assert corpo["estado"] == "PENDING"
+    assert corpo["codigo_status"] == "aguardando_fila"
+
+
+def test_status_devolve_o_resultado_quando_a_analise_termina(cliente, monkeypatch):
+    _fixar_estado(monkeypatch, "SUCCESS", {"status": "sucesso", "total_erros": 7})
+
+    corpo = cliente.get("/analisar/status/abc").json()
+
+    assert corpo["estado"] == "SUCCESS"
+    assert corpo["resultado"]["total_erros"] == 7
+
+
+def test_status_repassa_a_etapa_do_progresso(cliente, monkeypatch):
+    _fixar_estado(
+        monkeypatch,
+        "PROGRESS",
+        {
+            "etapa": "executando_axe",
+            "codigo_status": "executando_axe",
+            "mensagem": "Verificando acessibilidade.",
+        },
+    )
+
+    corpo = cliente.get("/analisar/status/abc").json()
+
+    assert corpo["etapa"] == "executando_axe"
+    assert corpo["mensagem"] == "Verificando acessibilidade."
+
+
+# ---------------------------------------------------------------------------
+# Fila fora do ar (Etapa 2.2, antecipada porque os testes acima a exigiram)
+# ---------------------------------------------------------------------------
+
+def test_status_com_redis_fora_do_ar_responde_503_amigavel(cliente, monkeypatch):
+    """
+    Antes desta correcao, o Redis indisponivel fazia a rota estourar com HTTP
+    500 -- e o frontend, que pergunta de 2 em 2 segundos, tomava 500 a cada
+    volta e mostrava "Erro ao conectar com o servidor Python".
+    """
+    _fixar_estado(monkeypatch, ConnectionError("Error 111 connecting to redis:6379"))
+
+    resposta = cliente.get("/analisar/status/abc")
+
+    assert resposta.status_code == 503
+
+    corpo = resposta.json()
+    assert corpo["codigo_status"] == "fila_indisponivel"
+    assert corpo["mensagem"] == corpo["status"]
+
+    mensagem = corpo["mensagem"].lower()
+    for jargao in ["redis", "connection", "6379", "traceback", "celery"]:
+        assert jargao not in mensagem, f"a mensagem vaza o jargao '{jargao}'"
+
+
+def test_analisar_com_fila_fora_do_ar_responde_503_amigavel(cliente, monkeypatch):
+    def explodir(_url):
+        raise ConnectionError("Error 111 connecting to redis:6379")
+
+    monkeypatch.setattr(main.tarefa_analisar_site, "delay", explodir)
+
+    resposta = analisar(cliente, ip="198.51.100.77")
+
+    assert resposta.status_code == 503
+    assert resposta.json()["codigo_status"] == "fila_indisponivel"
