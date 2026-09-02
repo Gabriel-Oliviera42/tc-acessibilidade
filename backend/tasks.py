@@ -1,7 +1,29 @@
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 
 from celery_app import celery_app
 from services.analyzer_service import executar_analise_completa
+
+
+def rodar_corrotina(corrotina):
+    """
+    Executa uma corrotina, esteja ou nao dentro de um laco de eventos.
+
+    No worker de verdade nao ha laco rodando, entao o caminho normal e o
+    asyncio.run() de sempre -- nada muda em producao.
+
+    No modo sem fila (EXECUTAR_SEM_FILA=1, so para desenvolvimento local), a
+    tarefa roda dentro do processo da API, que JA tem um laco de eventos ativo.
+    Nesse caso asyncio.run() falha com "cannot be called from a running event
+    loop". A saida e executar numa thread separada, que comeca sem laco algum.
+    """
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(corrotina)
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        return executor.submit(asyncio.run, corrotina).result()
 
 
 @celery_app.task(bind=True, name="analisar_site")
@@ -24,7 +46,7 @@ def tarefa_analisar_site(self, url: str):
         },
     )
 
-    resultado = asyncio.run(executar_analise_completa(url))
+    resultado = rodar_corrotina(executar_analise_completa(url))
 
     self.update_state(
         state="PROGRESS",
