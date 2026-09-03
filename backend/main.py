@@ -8,6 +8,7 @@ from core.config import settings
 from core.logging_config import get_logger, setup_logging
 from core.rate_limit import LimitadorDeUso, identificar_cliente
 from celery_app import celery_app
+from database import banco_esta_respondendo
 from services.ai_service import gerar_resposta_chat
 from tasks import tarefa_analisar_site
 
@@ -119,6 +120,84 @@ def resposta_status(
 @app.get("/")
 def home():
     return {"status": "API online, com fila de processamento ativa."}
+
+
+@app.get("/health")
+def health():
+    """
+    Diz, numa olhada, o que esta funcionando e o que nao esta.
+
+    Serve para tres coisas:
+      - o healthcheck do Docker Compose saber se o container esta util;
+      - diagnosticar o servidor da faculdade sem precisar entrar por SSH;
+      - mostrar na banca que o sistema sabe se autoexaminar.
+
+    Regras seguidas aqui:
+      - nunca levanta excecao, mesmo com tudo fora do ar;
+      - nunca revela endereco, senha ou string de conexao;
+      - a API responde 200 se ELA esta de pe. O corpo diz o que falta.
+    """
+    componentes = {}
+
+    # ---- Fila (Redis) -----------------------------------------------------
+    if settings.executar_sem_fila:
+        componentes["fila"] = {
+            "ok": True,
+            "detalhe": "modo sem fila (desenvolvimento local)",
+        }
+    else:
+        try:
+            with celery_app.connection_for_read() as conexao:
+                conexao.ensure_connection(max_retries=0, timeout=3)
+            componentes["fila"] = {"ok": True, "detalhe": "respondendo"}
+        except Exception as erro:
+            logger.warning(f"/health: fila indisponivel ({type(erro).__name__})")
+            componentes["fila"] = {"ok": False, "detalhe": type(erro).__name__}
+
+    # ---- Banco de dados ---------------------------------------------------
+    banco_ok, banco_detalhe = banco_esta_respondendo()
+    componentes["banco"] = {
+        "ok": banco_ok,
+        "detalhe": banco_detalhe,
+        # O banco guarda historico e cache. Se cair, a analise continua
+        # funcionando -- por isso ele nao derruba a saude geral.
+        "essencial": False,
+    }
+
+    # ---- IA ---------------------------------------------------------------
+    componentes["ia"] = {
+        "ok": bool(settings.gemini_api_key),
+        "detalhe": "chave configurada" if settings.gemini_api_key else "sem chave",
+        "essencial": False,
+    }
+
+    # ---- Trabalhadores ----------------------------------------------------
+    if settings.executar_sem_fila:
+        componentes["trabalhadores"] = {
+            "ok": True,
+            "detalhe": "a analise roda dentro da propria API",
+        }
+    else:
+        try:
+            respostas = celery_app.control.ping(timeout=2) or []
+            quantidade = len(respostas)
+            componentes["trabalhadores"] = {
+                "ok": quantidade > 0,
+                "detalhe": f"{quantidade} ativo(s)",
+            }
+        except Exception as erro:
+            logger.warning(f"/health: nao consegui contar trabalhadores ({type(erro).__name__})")
+            componentes["trabalhadores"] = {"ok": False, "detalhe": type(erro).__name__}
+
+    # A analise so funciona com fila e trabalhador. Banco e IA sao extras.
+    pode_analisar = componentes["fila"]["ok"] and componentes["trabalhadores"]["ok"]
+
+    return {
+        "status": "ok" if pode_analisar else "degradado",
+        "pode_analisar": pode_analisar,
+        "ambiente": settings.environment,
+        "componentes": componentes,
+    }
 
 
 @app.post("/chat")

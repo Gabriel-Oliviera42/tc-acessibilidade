@@ -1,3 +1,4 @@
+import asyncio
 import time
 from datetime import datetime, timezone, timedelta
 
@@ -11,7 +12,7 @@ from tenacity import (
 
 from core.config import settings
 from core.logging_config import get_logger
-from database import colecao_cache_ia
+from database import obter_colecao_cache_ia
 
 
 logger = get_logger("IA")
@@ -104,8 +105,21 @@ async def gerar_resposta_chat(mensagem_usuario: str) -> dict:
             "mensagem": "Erro interno: Chave da API não configurada.",
         }
 
+    # O PyMongo e sincrono: chamado direto aqui dentro, ele TRAVA o laco de
+    # eventos do FastAPI ate o Atlas responder -- e todas as outras requisicoes
+    # ficam esperando na porta, inclusive o "ja acabou?" que os outros usuarios
+    # perguntam de 2 em 2 segundos. Rodar numa thread resolve.
+    colecao_cache_ia = await asyncio.to_thread(obter_colecao_cache_ia)
+
     if colecao_cache_ia is not None:
-        resposta_salva = colecao_cache_ia.find_one({"mensagem": mensagem_usuario})
+        try:
+            resposta_salva = await asyncio.to_thread(
+                colecao_cache_ia.find_one, {"mensagem": mensagem_usuario}
+            )
+        except Exception as erro:
+            # Cache indisponivel nao pode impedir a resposta: segue para a API.
+            logger.warning(f"Nao foi possivel consultar o cache: {erro}")
+            resposta_salva = None
 
         if resposta_salva:
             log_IA("Cache encontrado: resposta recuperada do banco de dados.")
@@ -132,12 +146,23 @@ async def gerar_resposta_chat(mensagem_usuario: str) -> dict:
             log_IA(f"Processamento concluído. Tempo: {tempo_total:.2f}s.")
 
             if colecao_cache_ia is not None:
-                colecao_cache_ia.insert_one({
-                    "mensagem": mensagem_usuario,
-                    "resposta": response.text,
-                    "modelo": modelo_atual,
-                    "data_hora": datetime.now(timezone(timedelta(hours=-3))),
-                })
+                try:
+                    await asyncio.to_thread(
+                        colecao_cache_ia.insert_one,
+                        {
+                            "mensagem": mensagem_usuario,
+                            "resposta": response.text,
+                            "modelo": modelo_atual,
+                            # Guardado em UTC porque o indice de expiracao do
+                            # MongoDB compara com o relogio dele, em UTC. Com
+                            # data em -03:00 o cache expiraria 3h atrasado.
+                            "data_hora": datetime.now(timezone.utc),
+                        },
+                    )
+                except Exception as erro:
+                    # Falhar ao guardar no cache nao pode perder a resposta que
+                    # ja temos em maos.
+                    logger.warning(f"Nao foi possivel gravar no cache: {erro}")
 
             return {
                 "status": "sucesso",

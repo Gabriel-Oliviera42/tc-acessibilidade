@@ -10,7 +10,7 @@ from playwright.async_api import async_playwright, TimeoutError as PlaywrightTim
 from core.config import settings
 from core.logging_config import get_logger
 from core.url_guard import validar_url_para_analise
-from database import colecao_analises
+from database import obter_colecao_analises
 
 
 logger = get_logger("Analisador")
@@ -80,76 +80,101 @@ async def executar_analise_completa(url: str):
                 headless=True,
                 args=["--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage"],
             )
-            context = await browser.new_context(
-                user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
-            )
-            page = await context.new_page()
 
-            log_motor(f"Navegador isolado com sucesso! (Criado em: {time.time() - t_passo:.3f}s)")
+            # try/finally em vez de fechar o navegador em cada caminho de
+            # saida. Antes havia seis "await browser.close()" espalhados, e
+            # bastava um erro entre eles para deixar um Chromium orfao comendo
+            # a memoria do servidor. Agora o fechamento acontece sempre.
+            try:
+                context = await browser.new_context(
+                    user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+                )
+                page = await context.new_page()
 
-            # Registra tentativas de sair para endereco interno via
-            # redirecionamento. Ler depois do goto para montar a resposta.
-            redirecionamentos_bloqueados = []
+                log_motor(f"Navegador isolado com sucesso! (Criado em: {time.time() - t_passo:.3f}s)")
 
-            async def interceptar_rotas(route):
-                requisicao = route.request
+                # Registra tentativas de sair para endereco interno via
+                # redirecionamento. Ler depois do goto para montar a resposta.
+                redirecionamentos_bloqueados = []
 
-                if requisicao.resource_type in settings.blocked_resource_types:
-                    await route.abort()
-                    return
+                async def interceptar_rotas(route):
+                    requisicao = route.request
 
-                # Um site publico pode responder "302 -> http://169.254.169.254".
-                # A validacao inicial nao ve isso, porque so olhou a URL digitada.
-                # Cada navegacao nova e revalidada aqui, antes de sair o pedido.
-                if requisicao.is_navigation_request():
-                    checagem = await asyncio.to_thread(
-                        validar_url_para_analise, requisicao.url
-                    )
-
-                    if not checagem.permitido:
-                        redirecionamentos_bloqueados.append(requisicao.url)
-                        log_motor(
-                            f"REDIRECIONAMENTO BLOQUEADO [{checagem.codigo}]: "
-                            f"{requisicao.url}"
-                        )
+                    if requisicao.resource_type in settings.blocked_resource_types:
                         await route.abort()
                         return
 
-                await route.continue_()
+                    # Um site publico pode responder "302 -> http://169.254.169.254".
+                    # A validacao inicial nao ve isso, porque so olhou a URL digitada.
+                    # Cada navegacao nova e revalidada aqui, antes de sair o pedido.
+                    if requisicao.is_navigation_request():
+                        checagem = await asyncio.to_thread(
+                            validar_url_para_analise, requisicao.url
+                        )
 
-            await page.route("**/*", interceptar_rotas)
+                        if not checagem.permitido:
+                            redirecionamentos_bloqueados.append(requisicao.url)
+                            log_motor(
+                                f"REDIRECIONAMENTO BLOQUEADO [{checagem.codigo}]: "
+                                f"{requisicao.url}"
+                            )
+                            await route.abort()
+                            return
 
-            t_passo = time.time()
-            log_motor("Disparando requisicao ao dominio...")
+                    await route.continue_()
 
-            timeout_segundos = settings.analysis_timeout_ms // 1000
+                await page.route("**/*", interceptar_rotas)
 
-            try:
-                resposta_pagina = await page.goto(
-                    url,
-                    wait_until="load",
-                    timeout=settings.analysis_timeout_ms,
-                )
-            except PlaywrightTimeoutError:
-                log_motor(f"TIMEOUT FATAL: servidor alvo nao carregou em {timeout_segundos}s.")
-                await browser.close()
-                return montar_erro_analise(
-                    "timeout_carregamento",
-                    (
-                        f"O site demorou mais de {timeout_segundos} segundos para responder. "
-                        "Tente novamente mais tarde ou teste uma URL mais leve."
-                    ),
-                )
-            except Exception as e:
-                # Abortar um redirecionamento faz o proprio goto falhar. Se foi
-                # a nossa protecao que abortou, o usuario merece saber o motivo
-                # real em vez da mensagem generica de falha de rede.
-                if redirecionamentos_bloqueados:
-                    log_motor(
-                        "ABORTADO: o site redirecionou para endereco interno "
-                        f"({redirecionamentos_bloqueados[-1]})."
+                t_passo = time.time()
+                log_motor("Disparando requisicao ao dominio...")
+
+                timeout_segundos = settings.analysis_timeout_ms // 1000
+
+                try:
+                    resposta_pagina = await page.goto(
+                        url,
+                        wait_until="load",
+                        timeout=settings.analysis_timeout_ms,
                     )
-                    await browser.close()
+                except PlaywrightTimeoutError:
+                    log_motor(f"TIMEOUT FATAL: servidor alvo nao carregou em {timeout_segundos}s.")
+                    return montar_erro_analise(
+                        "timeout_carregamento",
+                        (
+                            f"O site demorou mais de {timeout_segundos} segundos para responder. "
+                            "Tente novamente mais tarde ou teste uma URL mais leve."
+                        ),
+                    )
+                except Exception as e:
+                    # Abortar um redirecionamento faz o proprio goto falhar. Se foi
+                    # a nossa protecao que abortou, o usuario merece saber o motivo
+                    # real em vez da mensagem generica de falha de rede.
+                    if redirecionamentos_bloqueados:
+                        log_motor(
+                            "ABORTADO: o site redirecionou para endereco interno "
+                            f"({redirecionamentos_bloqueados[-1]})."
+                        )
+                        return montar_erro_analise(
+                            "url_bloqueada",
+                            (
+                                "Este site redireciona para um endereco de rede interna, "
+                                "que nao pode ser analisado."
+                            ),
+                        )
+
+                    log_motor(f"FALHA DE REDE: {str(e)}")
+                    return montar_erro_analise(
+                        "falha_acesso_site",
+                        MENSAGEM_ERRO_ANALISE,
+                        str(e),
+                    )
+
+                # Ultima linha de defesa: mesmo com tudo acima, confere onde a
+                # pagina realmente parou depois da cadeia de redirecionamentos.
+                checagem_final = await asyncio.to_thread(validar_url_para_analise, page.url)
+
+                if not checagem_final.permitido:
+                    log_motor(f"ABORTADO: URL final e interna ({page.url}).")
                     return montar_erro_analise(
                         "url_bloqueada",
                         (
@@ -158,134 +183,119 @@ async def executar_analise_completa(url: str):
                         ),
                     )
 
-                log_motor(f"FALHA DE REDE: {str(e)}")
-                await browser.close()
-                return montar_erro_analise(
-                    "falha_acesso_site",
-                    MENSAGEM_ERRO_ANALISE,
-                    str(e),
+                status_http = resposta_pagina.status if resposta_pagina else 0
+                titulo_pagina = await page.title()
+                peso_html_bytes = len(await page.content())
+
+                log_motor(f"DOM capturado! Titulo: '{titulo_pagina[:30]}...'")
+                log_motor(
+                    f"      -> Status HTTP: {status_http} | "
+                    f"Tamanho: {peso_html_bytes / 1024:.2f} KB "
+                    f"(Navegacao: {time.time() - t_passo:.3f}s)"
                 )
 
-            # Ultima linha de defesa: mesmo com tudo acima, confere onde a
-            # pagina realmente parou depois da cadeia de redirecionamentos.
-            checagem_final = await asyncio.to_thread(validar_url_para_analise, page.url)
-
-            if not checagem_final.permitido:
-                log_motor(f"ABORTADO: URL final e interna ({page.url}).")
-                await browser.close()
-                return montar_erro_analise(
-                    "url_bloqueada",
-                    (
-                        "Este site redireciona para um endereco de rede interna, "
-                        "que nao pode ser analisado."
-                    ),
-                )
-
-            status_http = resposta_pagina.status if resposta_pagina else 0
-            titulo_pagina = await page.title()
-            peso_html_bytes = len(await page.content())
-
-            log_motor(f"DOM capturado! Titulo: '{titulo_pagina[:30]}...'")
-            log_motor(
-                f"      -> Status HTTP: {status_http} | "
-                f"Tamanho: {peso_html_bytes / 1024:.2f} KB "
-                f"(Navegacao: {time.time() - t_passo:.3f}s)"
-            )
-
-            t_passo = time.time()
-            log_motor("Usando AxeCore e mapeando elementos WCAG...")
-
-            try:
-                results = await Axe().run(page)
-            except Exception as e:
-                log_motor(f"FALHA AO EXECUTAR AXECORE: {str(e)}")
-                await browser.close()
-                return montar_erro_analise(
-                    "falha_axecore",
-                    "A pagina abriu, mas nao foi possivel concluir a verificacao de acessibilidade.",
-                    str(e),
-                )
-
-            log_motor(f"Analise WCAG concluida! (Processamento: {time.time() - t_passo:.3f}s)")
-
-            t_fechar = time.time()
-            await browser.close()
-            log_motor(f"Navegador destruido, limpando processo da RAM... ({time.time() - t_fechar:.3f}s)")
-
-            t_passo = time.time()
-            log_motor("Mapeando raw JSON para estrutura relacional da API...")
-
-            violation_data = results.response.get("violations", [])
-            relatorio_limpo = []
-            contagem_impacto = {"critical": 0, "serious": 0, "moderate": 0, "minor": 0}
-            total_elementos_afetados = 0
-
-            for erro in violation_data:
-                impacto = erro.get("impact", "minor")
-                if impacto in contagem_impacto:
-                    contagem_impacto[impacto] += 1
-
-                for node in erro.get("nodes", []):
-                    total_elementos_afetados += 1
-                    relatorio_limpo.append({
-                        "id": erro["id"],
-                        "impacto": node.get("impact", impacto),
-                        "descricao": erro.get("description", "Sem descricao"),
-                        "ajuda": erro.get("help", "Sem ajuda"),
-                        "elemento_html": node.get("html", "N/A"),
-                    })
-
-            log_motor(
-                f"Limpeza finalizada: {len(violation_data)} regras violadas / "
-                f"{total_elementos_afetados} elementos afetados. "
-                f"(Tempo: {time.time() - t_passo:.4f}s)"
-            )
-
-            tempo_total_segundos = time.time() - tempo_inicio_total
-            log_motor("Montando BSON para persistencia no Banco de Dados...")
-
-            if colecao_analises is not None:
-                documento = {
-                    "versao_documento": "1.2",
-                    "url_analisada": url,
-                    "titulo_pagina": titulo_pagina,
-                    "status_http": status_http,
-                    "tamanho_pagina_kb": round(peso_html_bytes / 1024, 2),
-                    "data_hora": datetime.now(timezone(timedelta(hours=-3))),
-                    "tempo_total_segundos": round(tempo_total_segundos, 3),
-                    "resumo_erros": {
-                        "regras_violadas": len(violation_data),
-                        "total_elementos": total_elementos_afetados,
-                        "gravidade": contagem_impacto,
-                    },
-                }
-
-                tamanho_json_bytes = len(json.dumps(documento, default=str).encode("utf-8"))
-                log_motor(f"RESUMO: {documento['resumo_erros']}")
-                log_motor(f"PESO DO PAYLOAD DE BANCO: ~{tamanho_json_bytes} bytes")
+                t_passo = time.time()
+                log_motor("Usando AxeCore e mapeando elementos WCAG...")
 
                 try:
-                    t_db = time.time()
-                    resultado_db = colecao_analises.insert_one(documento)
-                    log_motor(
-                        f"Gravado no Mongo! (ID gerado: {resultado_db.inserted_id}) "
-                        f"- Ping DB: {time.time() - t_db:.3f}s"
+                    results = await Axe().run(page)
+                except Exception as e:
+                    log_motor(f"FALHA AO EXECUTAR AXECORE: {str(e)}")
+                    return montar_erro_analise(
+                        "falha_axecore",
+                        "A pagina abriu, mas nao foi possivel concluir a verificacao de acessibilidade.",
+                        str(e),
                     )
-                except Exception as db_err:
-                    log_motor(f"FALHA AO GRAVAR NO MONGODB: {db_err}")
-            else:
-                log_motor("ATENCAO: Banco de dados inativo. O registro sera descartado.")
 
-            log_motor(f"Sucesso! Ciclo encerrado em {tempo_total_segundos:.3f} segundos.")
+                log_motor(f"Analise WCAG concluida! (Processamento: {time.time() - t_passo:.3f}s)")
 
-            return {
-                "status": "sucesso",
-                "url": url,
-                "titulo": titulo_pagina,
-                "total_erros": len(relatorio_limpo),
-                "erros": relatorio_limpo,
-            }
+                t_passo = time.time()
+                log_motor("Mapeando raw JSON para estrutura relacional da API...")
 
+                violation_data = results.response.get("violations", [])
+                relatorio_limpo = []
+                contagem_impacto = {"critical": 0, "serious": 0, "moderate": 0, "minor": 0}
+                total_elementos_afetados = 0
+
+                for erro in violation_data:
+                    impacto = erro.get("impact", "minor")
+                    if impacto in contagem_impacto:
+                        contagem_impacto[impacto] += 1
+
+                    for node in erro.get("nodes", []):
+                        total_elementos_afetados += 1
+                        relatorio_limpo.append({
+                            "id": erro["id"],
+                            "impacto": node.get("impact", impacto),
+                            "descricao": erro.get("description", "Sem descricao"),
+                            "ajuda": erro.get("help", "Sem ajuda"),
+                            "elemento_html": node.get("html", "N/A"),
+                        })
+
+                log_motor(
+                    f"Limpeza finalizada: {len(violation_data)} regras violadas / "
+                    f"{total_elementos_afetados} elementos afetados. "
+                    f"(Tempo: {time.time() - t_passo:.4f}s)"
+                )
+
+                tempo_total_segundos = time.time() - tempo_inicio_total
+                log_motor("Montando BSON para persistencia no Banco de Dados...")
+
+                colecao_analises = obter_colecao_analises()
+
+                if colecao_analises is not None:
+                    documento = {
+                        "versao_documento": "1.2",
+                        "url_analisada": url,
+                        "titulo_pagina": titulo_pagina,
+                        "status_http": status_http,
+                        "tamanho_pagina_kb": round(peso_html_bytes / 1024, 2),
+                        "data_hora": datetime.now(timezone(timedelta(hours=-3))),
+                        "tempo_total_segundos": round(tempo_total_segundos, 3),
+                        "resumo_erros": {
+                            "regras_violadas": len(violation_data),
+                            "total_elementos": total_elementos_afetados,
+                            "gravidade": contagem_impacto,
+                        },
+                    }
+
+                    tamanho_json_bytes = len(json.dumps(documento, default=str).encode("utf-8"))
+                    log_motor(f"RESUMO: {documento['resumo_erros']}")
+                    log_motor(f"PESO DO PAYLOAD DE BANCO: ~{tamanho_json_bytes} bytes")
+
+                    try:
+                        t_db = time.time()
+                        resultado_db = colecao_analises.insert_one(documento)
+                        log_motor(
+                            f"Gravado no Mongo! (ID gerado: {resultado_db.inserted_id}) "
+                            f"- Ping DB: {time.time() - t_db:.3f}s"
+                        )
+                    except Exception as db_err:
+                        log_motor(f"FALHA AO GRAVAR NO MONGODB: {db_err}")
+                else:
+                    log_motor("ATENCAO: Banco de dados inativo. O registro sera descartado.")
+
+                log_motor(f"Sucesso! Ciclo encerrado em {tempo_total_segundos:.3f} segundos.")
+
+                return {
+                    "status": "sucesso",
+                    "url": url,
+                    "titulo": titulo_pagina,
+                    "total_erros": len(relatorio_limpo),
+                    "erros": relatorio_limpo,
+                }
+
+            finally:
+                t_fechar = time.time()
+                try:
+                    await browser.close()
+                    log_motor(
+                        "Navegador destruido, limpando processo da RAM... "
+                        f"({time.time() - t_fechar:.3f}s)"
+                    )
+                except Exception as erro_fechamento:
+                    # Fechar o navegador nao pode mascarar o erro original.
+                    log_motor(f"Falha ao fechar o navegador: {erro_fechamento}")
     except Exception as e:
         log_motor("ERRO CRITICO NAO TRATADO NO MOTOR")
         log_motor(f"Trace: {str(e)}")

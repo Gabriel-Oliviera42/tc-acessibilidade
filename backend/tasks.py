@@ -1,8 +1,14 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 
+from celery.exceptions import SoftTimeLimitExceeded
+
 from celery_app import celery_app
-from services.analyzer_service import executar_analise_completa
+from core.logging_config import get_logger
+from services.analyzer_service import executar_analise_completa, montar_erro_analise
+
+
+logger = get_logger("Tarefa")
 
 
 def rodar_corrotina(corrotina):
@@ -46,7 +52,22 @@ def tarefa_analisar_site(self, url: str):
         },
     )
 
-    resultado = rodar_corrotina(executar_analise_completa(url))
+    try:
+        resultado = rodar_corrotina(executar_analise_completa(url))
+    except SoftTimeLimitExceeded:
+        # A tarefa passou do tempo maximo. Chegar aqui significa que a analise
+        # travou depois do carregamento da pagina -- num site enorme, por
+        # exemplo. Devolver um erro tratado, em vez de deixar a tarefa morrer,
+        # faz o frontend mostrar uma mensagem clara em vez de girar para sempre.
+        logger.warning(f"Tempo maximo excedido analisando {url}.")
+
+        return montar_erro_analise(
+            "tempo_excedido",
+            (
+                "A analise deste site demorou mais do que o limite permitido e "
+                "foi interrompida. Ele pode ser pesado demais. Tente outra URL."
+            ),
+        )
 
     self.update_state(
         state="PROGRESS",

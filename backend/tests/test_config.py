@@ -171,3 +171,93 @@ def test_aplicacao_sobe_sem_nenhuma_variavel_de_ambiente():
     assert config.settings.gemini_api_key == ""
     assert config.settings.environment == "development"
     assert config.settings.redis_url == "redis://redis:6379/0"
+
+
+# ---------------------------------------------------------------------------
+# O .env.example nao pode ficar para tras
+# ---------------------------------------------------------------------------
+
+def _variaveis_lidas_pelo_codigo():
+    """Extrai do core/config.py os nomes de todas as variaveis de ambiente."""
+    import io
+    import re
+    from pathlib import Path
+
+    fonte = io.open(
+        Path(__file__).resolve().parent.parent / "core" / "config.py",
+        encoding="utf-8",
+    ).read()
+
+    return set(re.findall(r'_get_env(?:_int|_bool|_list)?\(\s*"([A-Z0-9_]+)"', fonte))
+
+
+def _variaveis_documentadas():
+    """Extrai do .env.example os nomes das variaveis com exemplo."""
+    import io
+    import re
+    from pathlib import Path
+
+    texto = io.open(
+        Path(__file__).resolve().parent.parent / ".env.example",
+        encoding="utf-8",
+    ).read()
+
+    return set(re.findall(r"^([A-Z0-9_]+)\s*=", texto, flags=re.MULTILINE))
+
+
+def test_toda_variavel_lida_pelo_codigo_esta_no_env_example():
+    """
+    Este projeto ja passou por isso: o `.env.example` nao existia, e so o
+    core/config.py sabia quais ajustes o sistema tinha. Se o `.env` do servidor
+    se perdesse, ninguem saberia reconstruir.
+
+    Agora que o arquivo existe, o risco vira outro: ele envelhecer em silencio.
+    Este teste falha assim que alguem adicionar um ajuste sem documentar.
+    """
+    faltando = _variaveis_lidas_pelo_codigo() - _variaveis_documentadas()
+
+    assert not faltando, (
+        "Estas variaveis sao lidas pelo core/config.py mas nao aparecem no "
+        f"backend/.env.example: {sorted(faltando)}. "
+        "Documente cada uma, dizendo o que acontece quando fica vazia."
+    )
+
+
+def test_env_example_nao_documenta_variavel_que_nao_existe_mais():
+    """
+    O outro lado do mesmo problema: ajuste removido do codigo e esquecido no
+    arquivo de exemplo, fazendo alguem configurar algo que nao tem mais efeito.
+    """
+    sobrando = _variaveis_documentadas() - _variaveis_lidas_pelo_codigo()
+
+    assert not sobrando, (
+        f"Estas variaveis estao no backend/.env.example mas ninguem le mais: "
+        f"{sorted(sobrando)}. Remova, ou o proximo a configurar vai perder tempo."
+    )
+
+
+def test_env_example_nao_contem_segredo_de_verdade():
+    """
+    O `.env.example` VAI para o Git. O `.env` de verdade nao. Confundir os dois
+    e o jeito mais comum de vazar uma chave num repositorio publico.
+    """
+    import io
+    from pathlib import Path
+
+    texto = io.open(
+        Path(__file__).resolve().parent.parent / ".env.example",
+        encoding="utf-8",
+    ).read()
+
+    # Chave do Google AI Studio comeca com "AIza"; string do Atlas tem senha.
+    assert "AIza" not in texto, "Parece haver uma chave real do Gemini no .env.example."
+    assert "mongodb+srv://" not in texto or "@cluster.xxxxx" in texto, (
+        "Parece haver uma string de conexao real do MongoDB no .env.example."
+    )
+
+    for linha in texto.splitlines():
+        if linha.startswith("GEMINI_API_KEY=") or linha.startswith("MONGO_URI="):
+            valor = linha.split("=", 1)[1].strip()
+            assert valor == "", (
+                f"'{linha.split('=')[0]}' precisa ficar vazio no arquivo de exemplo."
+            )

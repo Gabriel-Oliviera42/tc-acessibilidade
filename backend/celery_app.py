@@ -10,7 +10,33 @@ celery_app = Celery(
     include=["tasks"]
 )
 
-celery_app.conf.update(task_track_started=True)
+celery_app.conf.update(
+    task_track_started=True,
+
+    # ---------------------------------------------------------------------
+    # Limites de tempo (Etapa 2.1)
+    # ---------------------------------------------------------------------
+    # O worker atende 2 analises ao mesmo tempo. Antes disto, nada interrompia
+    # uma tarefa travada: o timeout de 45s cobre so o carregamento da pagina,
+    # nao o AxeCore nem a montagem do relatorio.
+    #
+    # Consequencia real: duas analises penduradas ocupavam as duas vagas para
+    # sempre. A fila continuava aceitando pedidos e ninguem mais era atendido,
+    # ate alguem reiniciar o container na mao.
+    #
+    # soft: avisa a tarefa, que ainda consegue responder com mensagem amigavel.
+    # hard: mata o processo, para o caso de a tarefa ignorar o aviso.
+    task_soft_time_limit=settings.task_soft_time_limit_s,
+    task_time_limit=settings.task_time_limit_s,
+
+    # ---------------------------------------------------------------------
+    # Reciclagem do processo
+    # ---------------------------------------------------------------------
+    # O Chromium vaza memoria ao longo de varias execucoes. Trocar o processo
+    # do worker a cada N analises devolve essa memoria ao sistema. Num servidor
+    # compartilhado com a faculdade, isso importa.
+    worker_max_tasks_per_child=settings.worker_max_tasks_per_child,
+)
 
 
 # ---------------------------------------------------------------------------

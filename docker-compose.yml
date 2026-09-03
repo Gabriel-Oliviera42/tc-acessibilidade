@@ -9,6 +9,19 @@ services:
       - PYTHONUNBUFFERED=1
       - REDIS_URL=redis://redis:6379/0
     restart: always
+    # Espera o Redis estar realmente respondendo, e nao apenas "criado".
+    # Sem isto o backend subia antes e a primeira analise falhava.
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      # Usa o proprio endpoint /health, que ja sabe dizer o que esta de pe.
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5).status == 200 else 1)\""]
+      interval: 30s
+      timeout: 10s
+      # Generoso de proposito: a primeira subida instala/aquece bastante coisa.
+      start_period: 60s
+      retries: 3
 
   frontend:
     build: ./frontend
@@ -33,6 +46,12 @@ services:
   redis:
     image: redis:alpine
     restart: always
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   # O "Trabalhador" que vai ler a fila e abrir o Chrome invisível
   worker:
@@ -46,7 +65,30 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - REDIS_URL=redis://redis:6379/0
-    depends_on:
-      - redis
-      - backend
     restart: always
+    depends_on:
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_started
+
+    # ---------------------------------------------------------------------
+    # Limite de memória — o worker é o serviço que pode derrubar o servidor
+    # ---------------------------------------------------------------------
+    # Com --concurrency=2, ele abre até dois Chromium ao mesmo tempo. Sem teto,
+    # um site pesado leva a memória do servidor da faculdade junto — e o
+    # servidor é compartilhado, não é só o AcessiLab que sofre.
+    #
+    # Com o teto, quem morre é o container do worker, que reinicia sozinho por
+    # causa do "restart: always". A falha fica contida.
+    #
+    # Ajuste conforme a RAM real do servidor: como regra, deixe pelo menos
+    # 512 MB por Chromium simultâneo, mais uma folga.
+    mem_limit: 2g
+    mem_reservation: 512m
+
+    # O Chromium usa /dev/shm para memória compartilhada. O padrão do Docker é
+    # 64 MB, pouco demais, e o sintoma é a aba morrer no meio da análise. O
+    # projeto já passa --disable-dev-shm-usage, que contorna; este valor é o
+    # cinto de segurança do suspensório.
+    shm_size: 512m

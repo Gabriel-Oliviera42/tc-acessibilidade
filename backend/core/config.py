@@ -76,9 +76,15 @@ class Settings:
     # Modo sem fila, apenas para desenvolvimento local sem Docker.
     executar_sem_fila: bool
 
+    # Limites de tempo e reciclagem do worker (Etapa 2.1)
+    task_soft_time_limit_s: int
+    task_time_limit_s: int
+    worker_max_tasks_per_child: int
+
     # MongoDB
     mongo_uri: str
     mongo_db_name: str
+    mongo_timeout_ms: int
 
     # IA
     ai_provider: str
@@ -111,8 +117,20 @@ settings = Settings(
     # NUNCA ligar em produção. Ver o comentário em celery_app.py.
     executar_sem_fila=_get_env_bool("EXECUTAR_SEM_FILA", False),
 
+    # O timeout de 45s cobre só o carregamento da página. Estes limites cobrem
+    # a tarefa inteira — incluindo AxeCore e montagem do relatório, que hoje
+    # não têm limite nenhum e podem prender uma vaga do worker para sempre.
+    task_soft_time_limit_s=_get_env_int("TASK_SOFT_TIME_LIMIT_S", 120),
+    task_time_limit_s=_get_env_int("TASK_TIME_LIMIT_S", 150),
+    worker_max_tasks_per_child=_get_env_int("WORKER_MAX_TASKS_PER_CHILD", 20),
+
     mongo_uri=_get_env("MONGO_URI", ""),
     mongo_db_name=_get_env("MONGO_DB_NAME", "waveclone_db"),
+
+    # Quanto esperar o Atlas responder antes de desistir. Curto de propósito:
+    # o banco guarda histórico e cache, e nenhum dos dois pode fazer o usuário
+    # esperar. Os testes usam um valor bem menor para não ficarem lentos.
+    mongo_timeout_ms=_get_env_int("MONGO_TIMEOUT_MS", 5000),
 
     ai_provider=_get_env("AI_PROVIDER", "gemini"),
     gemini_api_key=_get_env("GEMINI_API_KEY", ""),

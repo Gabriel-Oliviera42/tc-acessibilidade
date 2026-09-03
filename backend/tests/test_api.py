@@ -336,3 +336,127 @@ def test_analisar_com_fila_fora_do_ar_responde_503_amigavel(cliente, monkeypatch
 
     assert resposta.status_code == 503
     assert resposta.json()["codigo_status"] == "fila_indisponivel"
+
+
+# ---------------------------------------------------------------------------
+# /health (Etapa 2.5)
+# ---------------------------------------------------------------------------
+#
+# As checagens do /health conversam com Redis, Mongo e worker. Deixar isso
+# acontecer de verdade nos testes somava ~40 segundos de espera por timeout e
+# tornava o resultado dependente da rede do momento. Aqui as tres dependencias
+# sao simuladas, o que ainda permite testar o que importa: o formato da
+# resposta, o que ela nunca pode vazar, e os dois cenarios (tudo no ar e tudo
+# fora do ar), inclusive o "tudo no ar", que sem simulacao seria impossivel.
+
+
+class _ConexaoFalsa:
+    def __init__(self, funciona):
+        self._funciona = funciona
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+    def ensure_connection(self, **_):
+        if not self._funciona:
+            raise ConnectionError("Error 111 connecting to redis:6379")
+
+
+def _simular_infra(monkeypatch, *, fila_ok, banco_ok, trabalhadores):
+    monkeypatch.setattr(
+        main.celery_app, "connection_for_read", lambda: _ConexaoFalsa(fila_ok)
+    )
+    monkeypatch.setattr(
+        main.celery_app.control,
+        "ping",
+        lambda timeout=None: [{"worker": "pong"}] * trabalhadores,
+    )
+    monkeypatch.setattr(
+        main,
+        "banco_esta_respondendo",
+        lambda: (banco_ok, "respondendo em 12ms" if banco_ok else "ServerSelectionTimeoutError"),
+    )
+
+
+def test_health_com_tudo_no_ar_diz_que_pode_analisar(cliente, monkeypatch):
+    _simular_infra(monkeypatch, fila_ok=True, banco_ok=True, trabalhadores=2)
+
+    corpo = cliente.get("/health").json()
+
+    assert corpo["status"] == "ok"
+    assert corpo["pode_analisar"] is True
+    assert corpo["componentes"]["trabalhadores"]["detalhe"] == "2 ativo(s)"
+
+
+def test_health_responde_mesmo_com_tudo_fora_do_ar(cliente, monkeypatch):
+    """
+    O endpoint existe justamente para dizer o que caiu. Se ele proprio caisse
+    junto, nao serviria para nada.
+    """
+    _simular_infra(monkeypatch, fila_ok=False, banco_ok=False, trabalhadores=0)
+
+    resposta = cliente.get("/health")
+
+    assert resposta.status_code == 200
+
+    corpo = resposta.json()
+    assert corpo["status"] == "degradado"
+    assert corpo["pode_analisar"] is False
+
+    for componente in ["fila", "banco", "ia", "trabalhadores"]:
+        assert componente in corpo["componentes"], f"falta o componente '{componente}'"
+        assert "ok" in corpo["componentes"][componente]
+        assert "detalhe" in corpo["componentes"][componente]
+
+
+def test_health_banco_caido_nao_impede_analisar(cliente, monkeypatch):
+    """
+    Banco caido tira historico e cache, mas a analise de acessibilidade -- o
+    nucleo do produto -- continua funcionando. Confundir os dois faria alguem
+    reiniciar o servidor a toa.
+    """
+    _simular_infra(monkeypatch, fila_ok=True, banco_ok=False, trabalhadores=1)
+
+    corpo = cliente.get("/health").json()
+
+    assert corpo["pode_analisar"] is True
+    assert corpo["componentes"]["banco"]["ok"] is False
+
+
+def test_health_sem_trabalhador_avisa_que_nao_da_para_analisar(cliente, monkeypatch):
+    """
+    Fila no ar mas nenhum worker vivo e exatamente o cenario em que o usuario
+    via a tela girar para sempre. O /health precisa denunciar isso.
+    """
+    _simular_infra(monkeypatch, fila_ok=True, banco_ok=True, trabalhadores=0)
+
+    corpo = cliente.get("/health").json()
+
+    assert corpo["pode_analisar"] is False
+    assert corpo["componentes"]["trabalhadores"]["ok"] is False
+
+
+def test_health_nao_vaza_endereco_nem_credencial(cliente, monkeypatch):
+    """
+    /health fica acessivel publicamente atraves do Nginx. O corpo nao pode
+    conter string de conexao, IP interno, usuario ou chave.
+    """
+    _simular_infra(monkeypatch, fila_ok=False, banco_ok=False, trabalhadores=0)
+
+    texto = cliente.get("/health").text.lower()
+
+    for segredo in ["mongodb://", "mongodb+srv", "redis://", "password", "senha",
+                    "@cluster", "6379", "27017", "aiza"]:
+        assert segredo not in texto, f"/health esta vazando '{segredo}'"
+
+
+def test_health_marca_banco_e_ia_como_nao_essenciais(cliente, monkeypatch):
+    _simular_infra(monkeypatch, fila_ok=True, banco_ok=True, trabalhadores=1)
+
+    componentes = cliente.get("/health").json()["componentes"]
+
+    assert componentes["banco"]["essencial"] is False
+    assert componentes["ia"]["essencial"] is False
