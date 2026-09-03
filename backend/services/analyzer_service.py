@@ -48,11 +48,41 @@ def montar_erro_analise(codigo: str, mensagem: str, detalhe_tecnico: str = "") -
     }
 
 
-async def executar_analise_completa(url: str):
+# As etapas reais por que uma analise passa, na ordem em que acontecem.
+# Cada uma so e anunciada quando o trabalho dela vai comecar de verdade -- o
+# ponto da Etapa 3.1 e justamente parar de prometer progresso que nao existe.
+ETAPAS = {
+    "validando_endereco": "Conferindo o endereco informado.",
+    "iniciando_navegador": "Abrindo o navegador de analise.",
+    "carregando_pagina": "Carregando a pagina do site.",
+    "executando_axe": "Procurando problemas de acessibilidade.",
+    "montando_relatorio": "Montando o relatorio.",
+}
+
+
+async def executar_analise_completa(url: str, ao_progredir=None):
+    """
+    Analisa a acessibilidade de uma pagina.
+
+    `ao_progredir` e opcional e recebe (etapa, mensagem) a cada passo real. O
+    worker usa isso para o usuario ver onde a analise esta; nos testes fica
+    None e nada muda.
+    """
     tempo_inicio_total = time.time()
+
+    def avisar(etapa: str) -> None:
+        """Comunica progresso sem nunca deixar isso derrubar a analise."""
+        if ao_progredir is None:
+            return
+        try:
+            ao_progredir(etapa, ETAPAS[etapa])
+        except Exception as erro:
+            log_motor(f"Falha ao publicar progresso ({etapa}): {erro}")
 
     log_motor("Iniciando analise")
     log_motor(f"URL solicitada: {url}")
+
+    avisar("validando_endereco")
 
     # A resolucao de DNS e bloqueante; roda fora do laco de eventos para nao
     # travar o worker enquanto espera a resposta do servidor de nomes.
@@ -73,6 +103,8 @@ async def executar_analise_completa(url: str):
 
     try:
         async with async_playwright() as p:
+            avisar("iniciando_navegador")
+
             t_passo = time.time()
             log_motor("Iniciando Chromium...")
 
@@ -124,6 +156,8 @@ async def executar_analise_completa(url: str):
                     await route.continue_()
 
                 await page.route("**/*", interceptar_rotas)
+
+                avisar("carregando_pagina")
 
                 t_passo = time.time()
                 log_motor("Disparando requisicao ao dominio...")
@@ -194,6 +228,8 @@ async def executar_analise_completa(url: str):
                     f"(Navegacao: {time.time() - t_passo:.3f}s)"
                 )
 
+                avisar("executando_axe")
+
                 t_passo = time.time()
                 log_motor("Usando AxeCore e mapeando elementos WCAG...")
 
@@ -208,6 +244,8 @@ async def executar_analise_completa(url: str):
                     )
 
                 log_motor(f"Analise WCAG concluida! (Processamento: {time.time() - t_passo:.3f}s)")
+
+                avisar("montando_relatorio")
 
                 t_passo = time.time()
                 log_motor("Mapeando raw JSON para estrutura relacional da API...")

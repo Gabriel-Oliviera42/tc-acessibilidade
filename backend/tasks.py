@@ -34,26 +34,38 @@ def rodar_corrotina(corrotina):
 
 @celery_app.task(bind=True, name="analisar_site")
 def tarefa_analisar_site(self, url: str):
-    self.update_state(
-        state="PROGRESS",
-        meta={
-            "etapa": "preparando",
-            "codigo_status": "preparando_analise",
-            "mensagem": "Preparando a analise de acessibilidade.",
-        },
-    )
+    """
+    Executa uma analise e vai publicando em que ponto ela esta.
 
-    self.update_state(
-        state="PROGRESS",
-        meta={
-            "etapa": "executando",
-            "codigo_status": "executando_analise",
-            "mensagem": "Carregando a pagina e verificando acessibilidade.",
-        },
-    )
+    O QUE MUDOU NA ETAPA 3.1
+    ------------------------
+    Antes esta funcao anunciava tres etapas -- "preparando", "executando" e
+    "finalizando" -- mas as duas primeiras eram disparadas uma logo apos a
+    outra, sem nada acontecendo entre elas, e a terceira so depois que a
+    analise ja tinha terminado.
+
+    Na pratica o usuario via uma frase congelada por 40 segundos e nao tinha
+    como saber se o sistema estava trabalhando ou tinha morrido.
+
+    Agora quem avisa e o proprio analisador, nos pontos em que o trabalho
+    realmente comeca: conferindo o endereco, abrindo o navegador, carregando a
+    pagina, procurando problemas, montando o relatorio. Nenhuma etapa nova foi
+    inventada -- sao as que sempre existiram, agora contadas na hora certa.
+    """
+    def publicar_progresso(etapa: str, mensagem: str) -> None:
+        self.update_state(
+            state="PROGRESS",
+            meta={
+                "etapa": etapa,
+                "codigo_status": etapa,
+                "mensagem": mensagem,
+            },
+        )
 
     try:
-        resultado = rodar_corrotina(executar_analise_completa(url))
+        resultado = rodar_corrotina(
+            executar_analise_completa(url, ao_progredir=publicar_progresso)
+        )
     except SoftTimeLimitExceeded:
         # A tarefa passou do tempo maximo. Chegar aqui significa que a analise
         # travou depois do carregamento da pagina -- num site enorme, por
@@ -68,14 +80,5 @@ def tarefa_analisar_site(self, url: str):
                 "foi interrompida. Ele pode ser pesado demais. Tente outra URL."
             ),
         )
-
-    self.update_state(
-        state="PROGRESS",
-        meta={
-            "etapa": "finalizando",
-            "codigo_status": "finalizando_relatorio",
-            "mensagem": "Finalizando o relatorio da analise.",
-        },
-    )
 
     return resultado

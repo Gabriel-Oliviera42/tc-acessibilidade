@@ -13,6 +13,47 @@ import { Camera, CheckCircle2, ListChecks, WandSparkles } from 'lucide-react'
 // limite de uso (429), fila fora do ar (503) e erro de validacao (422).
 // Sem isto, todos eles virariam "Erro ao conectar com o servidor" na tela,
 // escondendo justamente a explicacao que ajudaria a pessoa.
+// Quanto tempo, no maximo, vale a pena continuar perguntando "ja acabou?".
+//
+// O limite do servidor para uma tarefa e de 150 segundos. O teto abaixo da
+// cerca de 3 minutos e meio de espera: folga suficiente para uma analise lenta
+// que ainda esta viva, e curto o bastante para nao deixar ninguem olhando uma
+// tela girando quando o trabalhador morreu.
+const MAX_TENTATIVAS = 60
+
+// O intervalo comeca curto, para uma analise rapida terminar rapido na tela, e
+// vai aumentando, para nao martelar o servidor durante uma analise longa.
+function intervaloDaTentativa(tentativa) {
+  if (tentativa < 5) return 1000
+  if (tentativa < 15) return 2000
+  return 4000
+}
+
+// setTimeout que respeita cancelamento: sem isto, cancelar uma analise ainda
+// deixaria a espera de 2 segundos correndo ate o fim.
+function esperar(ms, sinal) {
+  return new Promise((resolve, reject) => {
+    const id = setTimeout(resolve, ms)
+
+    sinal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(id)
+        reject(new DOMException('cancelado', 'AbortError'))
+      },
+      { once: true }
+    )
+  })
+}
+
+function foiCancelado(error) {
+  return (
+    error?.name === 'AbortError' ||
+    error?.name === 'CanceledError' ||
+    error?.code === 'ERR_CANCELED'
+  )
+}
+
 function mensagemDeErro(error, padrao) {
   const dados = error?.response?.data
 
@@ -45,9 +86,19 @@ function App() {
 
   const chatFimRef = useRef(null)
 
+  // Guarda o cancelador da analise em andamento, para que uma analise nova
+  // possa interromper a anterior.
+  const cancelarAnaliseRef = useRef(null)
+
   useEffect(() => {
     chatFimRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [mensagens])
+
+  // Sair da pagina no meio de uma analise deixava o laco de perguntas rodando
+  // e tentando escrever num componente que ja nao existe.
+  useEffect(() => {
+    return () => cancelarAnaliseRef.current?.abort()
+  }, [])
 
   useEffect(() => {
     if (!avisoInterface) return
@@ -81,27 +132,51 @@ function App() {
       setUrl(urlTratada)
     }
 
+    // Cancela uma analise anterior que ainda esteja rodando.
+    //
+    // Sem isto, clicar "Analisar" duas vezes criava DOIS lacos de perguntas ao
+    // mesmo tempo, os dois escrevendo no mesmo estado. Quem aparecia na tela
+    // era o que respondesse por ultimo -- podia ser o relatorio da URL antiga,
+    // com a URL nova no campo. Silencioso e confuso.
+    cancelarAnaliseRef.current?.abort()
+
+    const controle = new AbortController()
+    cancelarAnaliseRef.current = controle
+
     setCarregando(true)
     setErroBackend(null)
     setResultado(null)
     setStatusAnalise('Enviando URL para analise...')
 
     try {
-      const response = await axios.post('/analisar', { url: urlTratada })
+      const response = await axios.post(
+        '/analisar',
+        { url: urlTratada },
+        { signal: controle.signal }
+      )
       const ticketId = response.data.ticket_id
       setStatusAnalise(response.data.mensagem || 'Analise colocada na fila.')
 
       if (!ticketId) {
         setErroBackend('Nao foi possivel gerar um ticket de analise.')
-        setCarregando(false)
         return
       }
 
       let finalizado = false
-      while (!finalizado) {
-        await new Promise(resolve => setTimeout(resolve, 2000))
+      let tentativas = 0
 
-        const statusResponse = await axios.get(`/analisar/status/${ticketId}`)
+      // Antes o laco era `while (!finalizado)`, sem limite nenhum. Se o
+      // trabalhador morresse, a resposta ficava eternamente "na fila": a tela
+      // girava para sempre e o navegador batia no servidor a cada 2 segundos,
+      // sem parar. Agora existe um teto, e estourar o teto vira uma mensagem.
+      while (!finalizado && tentativas < MAX_TENTATIVAS) {
+        await esperar(intervaloDaTentativa(tentativas), controle.signal)
+        tentativas += 1
+
+        const statusResponse = await axios.get(
+          `/analisar/status/${ticketId}`,
+          { signal: controle.signal }
+        )
         const {
           estado,
           resultado: resultadoAnalise,
@@ -128,19 +203,33 @@ function App() {
           setErroBackend(
             mensagem ||
             erro ||
-            'Erro ao processar o site. Verifique os logs do worker.'
+            'Nao foi possivel concluir a analise por uma falha interna.'
           )
           finalizado = true
         }
       }
+
+      if (!finalizado) {
+        setErroBackend(
+          'A analise esta demorando mais do que o esperado e paramos de aguardar. ' +
+          'Tente novamente em alguns minutos.'
+        )
+      }
     } catch (error) {
+      // Cancelamento nao e erro: foi o proprio usuario pedindo outra analise.
+      if (foiCancelado(error)) return
+
       console.error(error)
       setErroBackend(
         mensagemDeErro(error, 'Nao foi possivel falar com o servidor. Tente novamente.')
       )
     } finally {
-      setCarregando(false)
-      setStatusAnalise('')
+      // Se outra analise ja tomou o lugar desta, quem manda na tela e ela.
+      if (cancelarAnaliseRef.current === controle) {
+        cancelarAnaliseRef.current = null
+        setCarregando(false)
+        setStatusAnalise('')
+      }
     }
   }
 
