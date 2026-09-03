@@ -15,6 +15,7 @@ import asyncio
 import pytest
 
 from services.ai_service import (
+    codigo_do_erro,
     erro_de_limite,
     erro_indisponivel,
     erro_modelo_invalido,
@@ -99,7 +100,7 @@ def test_erro_comum_nao_e_classificado_como_cota_nem_indisponibilidade(mensagem_
 
 
 # ---------------------------------------------------------------------------
-# Fragilidade conhecida — registrada de proposito
+# O defeito de classificacao por substring, agora corrigido (Etapa 5)
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize(
@@ -108,30 +109,72 @@ def test_erro_comum_nao_e_classificado_como_cota_nem_indisponibilidade(mensagem_
         ("Falha ao processar 429 bytes de resposta", erro_de_limite, "erro_de_limite"),
         ("Timeout apos 503 ms", erro_indisponivel, "erro_indisponivel"),
         ("O documento tem 404 paragrafos", erro_modelo_invalido, "erro_modelo_invalido"),
+        ("Recebidos 404 registros do banco", erro_modelo_invalido, "erro_modelo_invalido"),
     ],
 )
-def test_classificacao_por_substring_gera_falso_positivo(
+def test_numero_solto_no_meio_do_texto_nao_e_mais_confundido(
     mensagem_enganosa, classificador, nome
 ):
     """
-    Este teste registra um DEFEITO conhecido, para que ele nao seja esquecido.
+    Ate a Etapa 0 este teste existia invertido, registrando o defeito: os
+    classificadores procuravam "429", "503" e "404" como texto solto em
+    qualquer lugar da mensagem, entao qualquer numero que por acaso contivesse
+    essa sequencia era lido como codigo HTTP.
 
-    Os tres classificadores procuram "429", "503" e "404" como texto solto em
-    qualquer lugar da mensagem de erro. Entao qualquer numero que por acaso
-    contenha essa sequencia e lido como codigo HTTP.
-
-    Consequencia real: um erro de rede cujo texto contenha "429" faria o
-    tenacity ficar tentando de novo com espera exponencial, achando que e
-    limite de cota, quando na verdade nao adianta esperar.
-
-    Correcao planejada para a Etapa 5: ler o codigo de status estruturado da
-    excecao do SDK em vez de procurar substring. Quando isso for feito, este
-    teste deve ser invertido.
+    Consequencia real: um erro de rede cujo texto contivesse "429" fazia o
+    tenacity esperar e tentar de novo, achando que era limite de cota -- quando
+    esperar nao adiantava nada.
     """
-    assert classificador(Exception(mensagem_enganosa)) is True, (
-        f"{nome} parece ter sido corrigido para nao usar substring. "
-        "Otimo: agora inverta este teste para exigir False."
+    assert classificador(Exception(mensagem_enganosa)) is False, (
+        f"{nome} voltou a confundir numero solto com codigo HTTP."
     )
+
+
+def test_codigo_estruturado_da_excecao_tem_prioridade():
+    """
+    O SDK do Gemini anexa `code` e `status` a excecao. Ler dai e mais confiavel
+    do que interpretar texto, e e o caminho principal agora.
+    """
+    class ErroDoSDK(Exception):
+        def __init__(self, code, status):
+            super().__init__("mensagem sem numero nenhum")
+            self.code = code
+            self.status = status
+
+    assert erro_de_limite(ErroDoSDK(429, "RESOURCE_EXHAUSTED")) is True
+    assert erro_indisponivel(ErroDoSDK(503, "UNAVAILABLE")) is True
+    assert erro_modelo_invalido(ErroDoSDK(404, "NOT_FOUND")) is True
+
+
+def test_codigo_estruturado_vence_o_texto_da_mensagem():
+    """
+    Se a mensagem disser uma coisa e o codigo outra, o codigo manda.
+    """
+    class ErroDoSDK(Exception):
+        def __init__(self):
+            super().__init__("processando 429 itens")
+            self.code = 503
+            self.status = "UNAVAILABLE"
+
+    erro = ErroDoSDK()
+
+    assert erro_indisponivel(erro) is True
+    assert erro_de_limite(erro) is False
+
+
+def test_codigo_no_inicio_da_mensagem_continua_valendo():
+    """
+    Quando nao ha atributo estruturado, o codigo no INICIO da mensagem e
+    confiavel: e assim que o SDK formata o texto.
+    """
+    assert codigo_do_erro(Exception("429 RESOURCE_EXHAUSTED. detalhes")) == 429
+    assert codigo_do_erro(Exception("503 UNAVAILABLE. sobrecarregado")) == 503
+    assert codigo_do_erro(Exception("  404 NOT_FOUND. modelo removido")) == 404
+
+
+def test_erro_sem_codigo_nenhum_devolve_none():
+    assert codigo_do_erro(Exception("Connection reset by peer")) is None
+    assert codigo_do_erro(Exception("SSL handshake failed")) is None
 
 
 # ---------------------------------------------------------------------------
@@ -159,3 +202,111 @@ def test_resposta_do_chat_sempre_tem_a_chave_status():
 
     assert "status" in resposta
     assert resposta["status"] in ("sucesso", "erro")
+
+
+# ---------------------------------------------------------------------------
+# Rede de seguranca: descoberta de modelos (Etapa 5.1)
+# ---------------------------------------------------------------------------
+
+def test_filtro_de_modelos_descarta_o_que_nao_serve_para_conversar():
+    """
+    A API devolve modelos de embedding, de imagem, de audio e experimentais.
+    Mandar uma pergunta de texto para um modelo de embedding so gera mais erro.
+    """
+    from services.ai_service import _serve_para_conversar
+
+    assert _serve_para_conversar("gemini-2.5-flash") is True
+    assert _serve_para_conversar("gemini-2.0-flash") is True
+    assert _serve_para_conversar("gemini-2.5-pro") is True
+
+    assert _serve_para_conversar("text-embedding-004") is False
+    assert _serve_para_conversar("gemini-embedding-001") is False
+    assert _serve_para_conversar("gemini-2.0-flash-live-001") is False
+    assert _serve_para_conversar("imagen-3.0") is False
+    assert _serve_para_conversar("aqa") is False
+
+
+def test_descoberta_sem_chave_devolve_lista_vazia_sem_estourar():
+    """
+    Este e o ultimo recurso de um caminho que ja falhou. Ele nao pode
+    transformar uma falha da IA numa excecao nao tratada.
+    """
+    from services.ai_service import descobrir_modelos_disponiveis
+
+    assert asyncio.run(descobrir_modelos_disponiveis()) == []
+
+
+def test_o_fallback_dinamico_so_entra_depois_dos_configurados(monkeypatch):
+    """
+    O ponto da Etapa 5.1: a lista do .env continua sendo o caminho rapido. A
+    descoberta e um socorro, nao a rotina -- ela custa uma chamada extra.
+
+    Aqui todos os modelos configurados falham com 404 (aposentados pelo
+    Google), e a descoberta oferece um modelo novo que funciona.
+    """
+    import services.ai_service as ia
+
+    class RespostaFalsa:
+        text = "resposta do modelo descoberto"
+
+    tentados = []
+
+    async def chamada_falsa(modelo, prompt):
+        tentados.append(modelo)
+        if modelo in ia.MODELOS_PERMITIDOS:
+            erro = Exception("404 NOT_FOUND. modelo aposentado")
+            raise erro
+        return RespostaFalsa()
+
+    async def descoberta_falsa():
+        return ["gemini-3.0-flash"]
+
+    monkeypatch.setattr(ia, "API_KEY", "chave-de-teste")
+    monkeypatch.setattr(ia, "chamar_api_gemini_async", chamada_falsa)
+    monkeypatch.setattr(ia, "descobrir_modelos_disponiveis", descoberta_falsa)
+    monkeypatch.setattr(ia, "obter_colecao_cache_ia", lambda: None)
+
+    resposta = asyncio.run(ia.gerar_resposta_chat("como corrijo um alt?"))
+
+    assert resposta["status"] == "sucesso"
+    assert resposta["modelo_utilizado"] == "gemini-3.0-flash"
+    assert resposta["dados"] == "resposta do modelo descoberto"
+
+    # Todos os configurados foram tentados ANTES do descoberto.
+    assert tentados[: len(ia.MODELOS_PERMITIDOS)] == list(ia.MODELOS_PERMITIDOS)
+    assert tentados[-1] == "gemini-3.0-flash"
+
+
+def test_quando_nem_a_descoberta_salva_a_resposta_e_amigavel(monkeypatch):
+    import services.ai_service as ia
+
+    async def sempre_falha(modelo, prompt):
+        raise Exception("503 UNAVAILABLE. sobrecarregado")
+
+    async def descoberta_vazia():
+        return []
+
+    monkeypatch.setattr(ia, "API_KEY", "chave-de-teste")
+    monkeypatch.setattr(ia, "chamar_api_gemini_async", sempre_falha)
+    monkeypatch.setattr(ia, "descobrir_modelos_disponiveis", descoberta_vazia)
+    monkeypatch.setattr(ia, "obter_colecao_cache_ia", lambda: None)
+
+    resposta = asyncio.run(ia.gerar_resposta_chat("oi"))
+
+    assert resposta["status"] == "erro"
+
+    mensagem = resposta["mensagem"].lower()
+    for jargao in ["503", "unavailable", "traceback", "gemini-", "modelo"]:
+        assert jargao not in mensagem, f"a mensagem de erro vaza '{jargao}'"
+
+
+def test_o_prompt_e_igual_no_windows_e_no_linux():
+    """
+    Se o separador dependesse do sistema operacional, a mesma pergunta geraria
+    prompts diferentes -- e entradas de cache diferentes -- conforme onde o
+    sistema estivesse rodando.
+    """
+    from services.ai_service import SEPARADOR_DO_PROMPT
+
+    assert "\r" not in SEPARADOR_DO_PROMPT
+    assert SEPARADOR_DO_PROMPT.startswith("\n\n")
