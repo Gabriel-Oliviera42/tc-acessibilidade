@@ -1,0 +1,57 @@
+# =============================================================================
+# Configuração de PRODUÇÃO — servidor da faculdade.
+#
+# COMO USAR
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Este arquivo não substitui o docker-compose.yml: ele é somado por cima,
+# trocando só o que precisa mudar. Assim o de desenvolvimento continua sendo a
+# fonte da estrutura (quais serviços existem, como se ligam), e aqui ficam
+# apenas as diferenças de produção — que é exatamente onde erro costuma nascer:
+# duas cópias que vão divergindo.
+#
+# O QUE MUDA EM RELAÇÃO AO DESENVOLVIMENTO
+#
+#   1. O site é entregue montado, e não pelo servidor de desenvolvimento.
+#      Ver frontend/Dockerfile.prod.
+#
+#   2. O código deixa de ser espelhado de fora para dentro do container.
+#      No desenvolvimento, `./backend:/app` faz o container usar os arquivos da
+#      máquina, para salvar e ver o efeito na hora. Em produção isso significa
+#      que qualquer arquivo alterado na pasta muda o que está no ar, sem
+#      rebuild e sem registro. Aqui o container usa o que foi construído.
+#
+#   3. O backend para de recarregar sozinho (`--reload` sai).
+# =============================================================================
+
+services:
+  backend:
+    # Sem o volume do desenvolvimento: o container roda o código da imagem.
+    volumes: []
+    environment:
+      - PYTHONUNBUFFERED=1
+      - REDIS_URL=redis://redis:6379/0
+      - ENVIRONMENT=production
+    # O `--reload` fica de fora: ele existe para recarregar ao salvar arquivo,
+    # e em produção só consome memória vigiando o disco.
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+  worker:
+    volumes: []
+    environment:
+      - PYTHONUNBUFFERED=1
+      - REDIS_URL=redis://redis:6379/0
+      - ENVIRONMENT=production
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+    # Sem volumes: os arquivos do site estão dentro da imagem.
+    volumes: []
+
+  nginx:
+    volumes:
+      # Configuração própria de produção, com compressão e cabeçalhos de
+      # segurança. Ver nginx.prod.conf.
+      - ./nginx.prod.conf:/etc/nginx/conf.d/default.conf

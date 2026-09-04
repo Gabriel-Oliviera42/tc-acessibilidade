@@ -1,0 +1,59 @@
+# =============================================================================
+# Imagem de PRODUÇÃO do site.
+#
+# O Dockerfile ao lado (sem ".prod") continua sendo o de desenvolvimento: ele
+# roda `npm run dev`, que recarrega sozinho ao salvar um arquivo. Ótimo para
+# programar, e o que o docker-compose.yml usa.
+#
+# O PROBLEMA QUE ESTE ARQUIVO RESOLVE
+# -----------------------------------
+# O servidor da faculdade estava publicando o modo de desenvolvimento. Isso
+# significa, para qualquer visitante da internet:
+#
+#   - o código-fonte completo, legível, servido em milhares de arquivos soltos;
+#   - o canal de recarregamento automático aberto para fora;
+#   - nenhuma compressão.
+#
+# E não é só desperdício. O `npm audit` acusou três falhas do próprio servidor
+# de desenvolvimento do Vite, uma delas permitindo LER ARQUIVOS DO SERVIDOR.
+# Normalmente essas falhas quase não importam, porque ninguém expõe o modo de
+# desenvolvimento. Aqui ele era o que estava publicado.
+#
+# Ver PLANO_MELHORIAS.md, Etapa 4.1.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Etapa 1: montar os arquivos do site
+# -----------------------------------------------------------------------------
+FROM node:24-slim AS construcao
+
+WORKDIR /app
+
+COPY package*.json ./
+
+# `npm ci` instala exatamente o que está travado no package-lock.json.
+RUN npm ci
+
+COPY . .
+
+# Gera a pasta dist/: JavaScript e CSS empacotados e comprimidos.
+RUN npm run build
+
+
+# -----------------------------------------------------------------------------
+# Etapa 2: servir os arquivos prontos
+# -----------------------------------------------------------------------------
+# A imagem final NÃO tem Node, nem npm, nem node_modules, nem o código-fonte —
+# só os arquivos gerados e um Nginx para entregá-los. Isso derruba o tamanho da
+# imagem de centenas de MB para poucas dezenas, e some com todo o material que
+# não tinha por que estar num servidor público.
+FROM nginx:alpine
+
+COPY --from=construcao /app/dist /usr/share/nginx/html
+
+# Configuração de quem serve o site (compressão, cache, rota do React).
+COPY nginx-site.conf /etc/nginx/conf.d/default.conf
+
+EXPOSE 80
+
+CMD ["nginx", "-g", "daemon off;"]

@@ -108,22 +108,39 @@ async def checar_comportamento(pagina) -> int:
     print("-" * 74)
 
     # 1. O link de pular e o primeiro item da navegacao por teclado?
-    #    (o primeiro Tab a partir de uma pagina recem-carregada foca o body)
-    await pagina.keyboard.press("Tab")
-    await pagina.keyboard.press("Tab")
-    await pagina.wait_for_timeout(250)
+    #
+    # Nao da para fixar o numero de Tabs: dependendo de como a pagina foi
+    # servida, o primeiro Tab pode focar o <body> antes de chegar no primeiro
+    # elemento focavel de verdade. Servido pelo `npm run dev` sao dois Tabs;
+    # servido montado, e um so. Entao a regra e "o link tem que aparecer nos
+    # primeiros Tabs, antes de qualquer outro elemento focavel".
+    link = {"ehOLink": False, "largura": 0, "altura": 0}
 
-    link = await pagina.evaluate(
-        """() => {
-            const a = document.activeElement;
-            const r = a.getBoundingClientRect();
-            return {
-                ehOLink: a.tagName === 'A' && a.getAttribute('href') === '#conteudo-principal',
-                largura: Math.round(r.width),
-                altura: Math.round(r.height),
-            };
-        }"""
-    )
+    for _ in range(3):
+        await pagina.keyboard.press("Tab")
+        await pagina.wait_for_timeout(200)
+
+        atual = await pagina.evaluate(
+            """() => {
+                const a = document.activeElement;
+                const r = a.getBoundingClientRect();
+                return {
+                    ehOLink: a.tagName === 'A' && a.getAttribute('href') === '#conteudo-principal',
+                    ehOBody: a.tagName === 'BODY',
+                    largura: Math.round(r.width),
+                    altura: Math.round(r.height),
+                };
+            }"""
+        )
+
+        if atual["ehOLink"]:
+            link = atual
+            break
+
+        # Focar o body ainda nao conta como "passou por outro elemento".
+        if not atual["ehOBody"]:
+            link = atual
+            break
 
     if not link["ehOLink"]:
         print("  [FALHOU] o link 'pular para o conteudo' nao e o primeiro focavel")

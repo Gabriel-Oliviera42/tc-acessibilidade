@@ -192,6 +192,40 @@ sem ele.
 
 ---
 
+## Camada 3 — o modo de produção (o que vai para o servidor)
+
+Existe agora uma configuração separada para produção. Ela **não substitui** a de
+desenvolvimento: é somada por cima, trocando só o que precisa mudar.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+
+O que muda: o site é entregue já montado e comprimido (em vez do servidor de
+desenvolvimento do Vite), o código deixa de ser espelhado de fora para dentro do
+container, o backend para de recarregar sozinho, e o Nginx ganha compressão,
+cache e cabeçalhos de segurança.
+
+**Como testar o modo de produção sem Docker**, na sua máquina:
+
+```bash
+cd frontend; npm run build; npm run preview -- --port 5173
+```
+
+O `preview` serve os arquivos já montados — é o mais perto de produção que dá
+para chegar sem containers. Com o backend rodando na 8000, o site funciona
+inteiro, e o `auditar_a_si_mesmo.py` também roda contra ele.
+
+> **O que eu não consegui verificar:** os containers de produção em si — o
+> `Dockerfile.prod`, o `nginx.prod.conf` e o `docker-compose.prod.yml` nunca
+> foram executados, porque não há Docker nesta máquina. O que foi verificado é
+> o conteúdo que eles servem: o `vite build` gera 3 arquivos, sem código-fonte
+> legível, e o site montado passa nas cinco telas da auditoria com zero
+> violações. Trate o primeiro `up` de produção como um teste, e faça longe da
+> data da apresentação.
+
+---
+
 ## Comandos soltos, se precisar
 
 ```bash
