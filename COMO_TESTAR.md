@@ -30,6 +30,35 @@ funcionava.
 
 ---
 
+## Trabalhando pelo VS Code
+
+O projeto vem configurado. Ao abrir a pasta, o VS Code sugere as extensões
+necessárias — aceite, e o resto funciona sozinho.
+
+**Rodar e depurar** (`Ctrl+Shift+D`, escolher na lista, `F5`):
+
+| Opção | O que faz |
+|-------|-----------|
+| **AcessiLab completo (backend + site)** | sobe os dois juntos; é o do dia a dia |
+| Backend (API, sem fila) | só o backend, com pontos de parada funcionando |
+| Backend (recarrega ao salvar) | cômodo para escrever, ruim para depurar |
+| Site (versão montada, como em produção) | para conferir se algo só quebra depois do empacotamento |
+| Auditar o AcessiLab nele mesmo | roda a auditoria de acessibilidade |
+
+Depurar quer dizer: clicar na margem esquerda de uma linha (aparece um ponto
+vermelho), rodar, e o programa para ali para você ver o valor de cada variável.
+É muito melhor do que espalhar `print` pelo código.
+
+**Testes**: o ícone de tubo de ensaio na barra lateral lista os 217 testes. Dá
+para rodar um só, ver quais falharam e clicar em "Debug Test" para parar dentro
+do teste e investigar.
+
+**Tarefas** (`Ctrl+Shift+P` → "Tasks: Run Task", ou `Ctrl+Shift+B` para a
+padrão): verificar tudo, rodar os testes, abrir o AcessiLab, auditar
+acessibilidade, conferir vulnerabilidades, gerar o PDF.
+
+---
+
 ## Camada 1 — verificação de código (funciona hoje, sem instalar nada)
 
 Um comando só, na raiz do projeto:
@@ -39,7 +68,7 @@ powershell -ExecutionPolicy Bypass -File scripts\verificar.ps1
 ```
 
 Ele prepara o ambiente sozinho e roda, em sequência: checagem de Python/Node → ambiente virtual
-do backend → dependências → **66 testes do backend** → dependências do frontend → **eslint** →
+do backend → dependências → **217 testes do backend** → dependências do frontend → **eslint** →
 **build de produção do frontend**.
 
 No fim aparece `TUDO CERTO` ou a lista do que falhou, cada falha com uma dica do que fazer.
@@ -268,6 +297,27 @@ continua verdadeiro.
 > proteção contra SSRF da Etapa 1 recusa endereços internos, e faz isso certo.
 > No servidor, onde o endereço é público, a análise pelo próprio produto
 > funciona normalmente.
+
+**Conferir os casos ruins de uso** (com o site rodando):
+
+```bash
+cd backend; .venv\Scripts\python.exe ..\scripts\conferir_casos_dificeis.py
+```
+
+Percorre, pela interface, a lista de "Qualidade Esperada" que você escreveu no
+`AGENTS.md` — campo vazio, URL sem `http://`, URL incompleta, esquema inválido,
+endereço de rede interna, porta que não é de site, site inexistente e IA sem
+chave. Para cada um confere três coisas: apareceu mensagem na tela (e não tela
+branca nem bolinha eterna), a mensagem não usa jargão técnico, e a interface
+não travou.
+
+> Se o limite de uso disparar no meio, o script avisa quais casos **não** foram
+> testados em vez de marcá-los como aprovados. Um teste que passa sem ter
+> testado nada é pior do que um que falha. Para zerar, reinicie o backend.
+
+Três itens dessa lista só dá para conferir no servidor da faculdade, porque
+dependem da fila de verdade: fila com outras análises na frente, site pesado
+demais, e timeout numa análise longa.
 
 Regerar o PDF de `ENTENDA_AS_MELHORIAS.html` depois de editar o documento:
 

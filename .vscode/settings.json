@@ -1,0 +1,84 @@
+{
+  // ===========================================================================
+  // Configuracao do VS Code para o AcessiLab.
+  //
+  // Este arquivo vai para o Git de proposito: assim qualquer pessoa que abrir o
+  // projeto ja recebe o ambiente configurado, sem ter que descobrir na mao onde
+  // fica o Python nem como rodar os testes.
+  // ===========================================================================
+
+  // --- Python ---------------------------------------------------------------
+  // Aponta para o ambiente virtual do backend, criado pelo scripts\verificar.ps1.
+  // Sem isto o VS Code usaria o Python do sistema, que nao tem as bibliotecas
+  // do projeto -- e o editor marcaria todo import como erro.
+  "python.defaultInterpreterPath": "${workspaceFolder}\\backend\\.venv\\Scripts\\python.exe",
+
+  // --- Testes ---------------------------------------------------------------
+  // Liga o painel de testes do VS Code (o icone de tubo de ensaio na barra
+  // lateral). De la da para rodar um teste so, ver quais falharam e depurar
+  // clicando em "Debug Test".
+  "python.testing.pytestEnabled": true,
+  "python.testing.unittestEnabled": false,
+
+  // A pasta backend/ e a raiz dos testes: e la que estao o pytest.ini e os
+  // modulos que os testes importam.
+  "python.testing.cwd": "${workspaceFolder}\\backend",
+  "python.testing.pytestArgs": [],
+
+  // --- Analise de codigo ----------------------------------------------------
+  "python.analysis.extraPaths": ["${workspaceFolder}\\backend"],
+  "python.analysis.autoImportCompletions": true,
+
+  // --- JavaScript / React ---------------------------------------------------
+  "eslint.workingDirectories": ["frontend"],
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": "explicit"
+  },
+
+  // --- Arquivos -------------------------------------------------------------
+  // Esconde do explorador o que e gerado e nao se edita a mao.
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/.pytest_cache": true,
+    "backend/.venv": true,
+    "backend/capturas": true,
+    "frontend/dist": true,
+    "frontend/node_modules": true
+  },
+
+  // O projeto inteiro usa UTF-8. No Windows isso nao e o padrao, e sem forcar
+  // aqui os acentos dos comentarios viram lixo ao salvar.
+  "files.encoding": "utf8",
+  "files.eol": "\n",
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true,
+
+  // Excecao: script do PowerShell precisa de BOM e CRLF. O PowerShell 5.1 do
+  // Windows le arquivo sem BOM como ANSI e quebra em qualquer acento.
+  "[powershell]": {
+    "files.encoding": "utf8bom",
+    "files.eol": "\r\n"
+  },
+
+  // --- Busca ----------------------------------------------------------------
+  "search.exclude": {
+    "**/package-lock.json": true,
+    "backend/.venv": true,
+    "backend/capturas": true,
+    "frontend/dist": true,
+    "frontend/node_modules": true
+  },
+
+  // --- Editor ---------------------------------------------------------------
+  // A linha de 88 colunas e a largura que o codigo do projeto segue.
+  "editor.rulers": [88],
+  "[python]": {
+    "editor.tabSize": 4
+  },
+  "[javascriptreact]": {
+    "editor.tabSize": 2
+  },
+  "[javascript]": {
+    "editor.tabSize": 2
+  }
+}

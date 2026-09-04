@@ -1,0 +1,21 @@
+{
+  // Extensoes que o VS Code vai sugerir ao abrir este projeto.
+  //
+  // Nao instala nada sozinho: aparece um aviso no canto perguntando. As tres
+  // primeiras sao as que fazem a configuracao deste projeto funcionar.
+  "recommendations": [
+    // Python: autocompletar, ir para a definicao, e o painel de testes.
+    "ms-python.python",
+    "ms-python.debugpy",
+
+    // Aponta os erros do JavaScript enquanto voce escreve.
+    "dbaeumer.vscode-eslint",
+
+    // Autocompletar das classes do Tailwind, que sao a maior parte do
+    // visual do site.
+    "bradlc.vscode-tailwindcss",
+
+    // Colore a sintaxe dos scripts .ps1.
+    "ms-vscode.powershell"
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  // ===========================================================================
+  // Tarefas do projeto, para rodar sem decorar comando.
+  //
+  // COMO USAR
+  //   Ctrl+Shift+P  ->  "Tasks: Run Task"  ->  escolha na lista
+  //
+  // Atalho: Ctrl+Shift+B roda a tarefa marcada como padrao, que aqui e a
+  // verificacao completa.
+  // ===========================================================================
+  "version": "2.0.0",
+
+  "tasks": [
+    {
+      // A tarefa mais importante: e o que voce roda antes de aprovar qualquer
+      // mudanca. Prepara o ambiente, roda os testes, o lint e o build.
+      "label": "Verificar tudo (testes + lint + build)",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-ExecutionPolicy", "Bypass",
+        "-File", "${workspaceFolder}\\scripts\\verificar.ps1"
+      ],
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Verificar rapido (sem reinstalar dependencias)",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-ExecutionPolicy", "Bypass",
+        "-File", "${workspaceFolder}\\scripts\\verificar.ps1",
+        "-PularInstalacao"
+      ],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Testes do backend",
+      "type": "shell",
+      "command": "${workspaceFolder}\\backend\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "pytest"],
+      "options": { "cwd": "${workspaceFolder}\\backend" },
+      "group": { "kind": "test", "isDefault": true },
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Abrir o AcessiLab na maquina (backend + site + navegador)",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-ExecutionPolicy", "Bypass",
+        "-File", "${workspaceFolder}\\scripts\\rodar_local.ps1"
+      ],
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
+      // Precisa do site ja rodando.
+      "label": "Auditar acessibilidade do proprio AcessiLab",
+      "type": "shell",
+      "command": "${workspaceFolder}\\backend\\.venv\\Scripts\\python.exe",
+      "args": ["..\\scripts\\auditar_a_si_mesmo.py"],
+      "options": { "cwd": "${workspaceFolder}\\backend" },
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Conferir vulnerabilidades das bibliotecas do site",
+      "type": "shell",
+      "command": "npm",
+      "args": ["audit"],
+      "options": { "cwd": "${workspaceFolder}\\frontend" },
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Gerar o PDF do documento de melhorias",
+      "type": "shell",
+      "command": "${workspaceFolder}\\backend\\.venv\\Scripts\\python.exe",
+      "args": ["..\\scripts\\gerar_pdf.py"],
+      "options": { "cwd": "${workspaceFolder}\\backend" },
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "problemMatcher": []
+    }
+  ]
+}

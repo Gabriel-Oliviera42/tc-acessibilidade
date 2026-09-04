@@ -1,0 +1,117 @@
+{
+  // ===========================================================================
+  // Como rodar e DEPURAR o AcessiLab pelo VS Code.
+  //
+  // Depurar quer dizer: parar o programa numa linha (clicando na margem
+  // esquerda, o que cria um ponto vermelho) e ver o valor de cada variavel
+  // naquele momento. E muito melhor do que espalhar prints pelo codigo.
+  //
+  // COMO USAR
+  //   1. Abra o painel "Executar e Depurar" (Ctrl+Shift+D)
+  //   2. Escolha uma opcao na lista de cima
+  //   3. Aperte F5
+  //
+  // Comece por "AcessiLab completo": ele sobe o backend e o site juntos.
+  // ===========================================================================
+  "version": "0.2.0",
+
+  "configurations": [
+    {
+      // O backend, com pontos de parada funcionando.
+      //
+      // EXECUTAR_SEM_FILA=1 faz a analise rodar dentro da propria API, sem
+      // precisar de Redis -- que nao roda no Windows. Isso e o que permite
+      // depurar o analisador de acessibilidade linha a linha.
+      "name": "Backend (API, sem fila)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["main:app", "--host", "127.0.0.1", "--port", "8000"],
+      "cwd": "${workspaceFolder}/backend",
+      "python": "${workspaceFolder}/backend/.venv/Scripts/python.exe",
+      "env": {
+        "EXECUTAR_SEM_FILA": "1",
+        "PYTHONUNBUFFERED": "1",
+        "CORS_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173"
+      },
+      "console": "integratedTerminal",
+      // Nao entrar no codigo das bibliotecas ao depurar: so no codigo daqui.
+      "justMyCode": true
+    },
+    {
+      // O mesmo backend, mas recarregando sozinho ao salvar um arquivo.
+      //
+      // Comodo para escrever codigo; ruim para depurar, porque o recarregamento
+      // derruba os pontos de parada. Use o de cima quando for investigar algo.
+      "name": "Backend (API, recarrega ao salvar)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["main:app", "--host", "127.0.0.1", "--port", "8000", "--reload"],
+      "cwd": "${workspaceFolder}/backend",
+      "python": "${workspaceFolder}/backend/.venv/Scripts/python.exe",
+      "env": {
+        "EXECUTAR_SEM_FILA": "1",
+        "PYTHONUNBUFFERED": "1",
+        "CORS_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173"
+      },
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      // O site, em modo de desenvolvimento.
+      "name": "Site (Vite)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run dev -- --host 127.0.0.1 --port 5173",
+      "cwd": "${workspaceFolder}/frontend"
+    },
+    {
+      // O site JA MONTADO, do jeito que vai para o servidor.
+      //
+      // Use quando quiser conferir se algo so quebra depois do empacotamento --
+      // acontece, e nao aparece no modo de desenvolvimento.
+      "name": "Site (versao montada, como em producao)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run build && npm run preview -- --host 127.0.0.1 --port 5173",
+      "cwd": "${workspaceFolder}/frontend"
+    },
+    {
+      // Roda a auditoria de acessibilidade do AcessiLab nele mesmo.
+      // Precisa do site e do backend ja rodando.
+      "name": "Auditar o AcessiLab nele mesmo",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/auditar_a_si_mesmo.py",
+      "cwd": "${workspaceFolder}/backend",
+      "python": "${workspaceFolder}/backend/.venv/Scripts/python.exe",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      // Depura o arquivo de teste que estiver aberto no editor.
+      //
+      // Para depurar UM teste so, e mais pratico usar o painel de testes
+      // (icone de tubo de ensaio) e clicar em "Debug Test" ao lado dele.
+      "name": "Depurar o arquivo de teste aberto",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["${file}", "-v"],
+      "cwd": "${workspaceFolder}/backend",
+      "python": "${workspaceFolder}/backend/.venv/Scripts/python.exe",
+      "console": "integratedTerminal",
+      "justMyCode": false
+    }
+  ],
+
+  "compounds": [
+    {
+      // O caminho normal do dia a dia: sobe os dois e abre tudo funcionando.
+      "name": "AcessiLab completo (backend + site)",
+      "configurations": ["Backend (API, sem fila)", "Site (Vite)"],
+      "stopAll": true
+    }
+  ]
+}

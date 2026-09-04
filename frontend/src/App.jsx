@@ -294,9 +294,12 @@ function App() {
       const response = await axios.post('/chat', { mensagem: textoUsuario })
       const respostaDaIA = response.data.resposta
 
+      // O backend ja manda a mensagem escrita para o usuario final. Colar um
+      // "Atencao:" na frente so deixava a frase estranha ("Atencao: O
+      // assistente nao esta disponivel") sem acrescentar nada.
       const textoParaMostrar = respostaDaIA.status === 'sucesso'
         ? respostaDaIA.dados
-        : 'Atencao: ' + respostaDaIA.mensagem
+        : respostaDaIA.mensagem
 
       setMensagens(prev => [...prev, { autor: 'ia', texto: textoParaMostrar }])
     } catch (error) {

@@ -388,59 +388,47 @@ Duas observações sobre a ordem:
 
 ## Registro de execução
 
-Tudo implementado em 2026-09-02, numa pilha de branches. Cada etapa tem seu
-próprio commit, e cada uma foi verificada com a aplicação rodando de verdade —
-não apenas com testes.
+Tudo abaixo está em branches empilhadas, uma por etapa, cada uma contendo as
+anteriores. A `main` continua intocada.
 
-| Etapa | Status | Verificação |
-|-------|--------|-------------|
-| 0 — rede de segurança | **feita** (falta 0.1) | 66 testes; suíte validada por mutação |
-| 1 — segurança | **feita** | 9 vetores de SSRF recusados na API e na tela; sites públicos intactos |
-| 2 — estabilidade | **feita** | `/health` correto com banco e IA fora; análise determinística |
-| 3 — fila e status | **feita** | corrida entre análises reproduzida e corrigida na tela |
-| 4 — produção | **feita, não verificada em container** | build servido e auditado; containers nunca executados |
-| 5 — IA | **feita** | fallback dinâmico exercitado com modelos simulados |
-| 6 — acessibilidade | **feita** | 5 telas, zero violações, 4 checagens de teclado |
-| 7 — painel do site | **feita** | 33 problemas, 33 retângulos, ligação nos dois sentidos |
+| Etapa | Status | O que entregou |
+|-------|--------|----------------|
+| 0 | **feita** (menos 0.1) | 217 testes, `.env.example`, limpeza, `verificar.ps1`, 11 vulnerabilidades corrigidas |
+| 1 | **feita** | proteção contra SSRF, limite de uso, limites de entrada, CORS, detalhe técnico fora da resposta |
+| 2 | **feita** | limites de tempo da tarefa, navegador em `finally`, MongoDB seguro para fork, `/health`, healthchecks |
+| 3 | **feita** | progresso real, fim do laço infinito, fim da corrida entre análises |
+| 4 | **feita, não verificada** | build de produção, `docker-compose.prod.yml`, Nginx com compressão e cabeçalhos |
+| 5 | **feita** | fallback dinâmico de modelo, classificação de erro estruturada |
+| 6 | **feita** | zero violações nas cinco telas + quatro checagens de teclado |
+| 7 | **feita** | painel do site com os problemas marcados, ligação nos dois sentidos, critérios WCAG |
 
-**217 testes automáticos**, rodando em ~6 segundos, sem Docker e sem rede.
-
-### O único item pendente
+### O que falta, e por quê
 
 **0.1 — pinar o `requirements.txt`.** Depende de saber quais versões estão
-rodando no servidor, que é o conjunto comprovadamente funcional:
+rodando no servidor, que é o conjunto comprovadamente funcional. Comando:
 
 ```bash
 docker compose exec backend pip freeze
 ```
 
-### Defeitos reais encontrados durante a implementação
+**Etapa 4 — nunca executada.** Os containers de produção não foram testados:
+não há Docker nesta máquina. Verificado foi o conteúdo que eles servem — o
+build gera 3 arquivos sem código-fonte legível, e o site montado passa nas
+cinco telas da auditoria. O primeiro `up` de produção deve ser tratado como
+teste, longe da data da apresentação.
 
-Nenhum destes estava no plano original — apareceram ao escrever os testes ou ao
-usar a aplicação:
+**Três casos de "Qualidade Esperada" só no servidor**, porque dependem da fila
+de verdade: fila com outras análises na frente, site pesado demais, e timeout
+numa análise longa. Os outros oito são conferidos automaticamente por
+`scripts/conferir_casos_dificeis.py`.
 
-1. **`AsyncResult` sem o app do Celery** (`main.py`). A busca caía numa variável
-   global que é *por thread*; fora da thread certa, o backend perdia o acesso ao
-   resultado e toda consulta de status quebrava. Funcionava por coincidência.
-2. **Redis fora do ar derrubava `/analisar/status` com erro 500**, e o frontend
-   pergunta de 2 em 2 segundos — 500 a cada volta.
-3. **`scrollable-region-focusable`** (sério, 9 elementos): os blocos de código do
-   relatório rolavam mas não recebiam foco. O conteúdo cortado era inalcançável
-   por teclado, dentro da ferramenta que existe para achar esse tipo de barreira.
-4. **`heading-order`**: o chat pulava de `h1` para `h3`.
-5. **Buraco de SSRF que eu mesmo abri** ao implementar a captura da Etapa 7: o
-   `page.unroute()` removia junto a proteção de redirecionamento da Etapa 1.1.
-   Fechado antes de sair da mesma etapa.
-6. **Cartão de erro clicável sem acesso por teclado** — trocado por um botão.
-7. **`setState` dentro de `useEffect`** no painel novo, pego pelo eslint.
-8. **Painel de 300px** deixava a foto de uma página de 1280px com menos de 200px
-   na tela: tecnicamente correta e completamente ilegível.
+### Ferramentas criadas no caminho
 
-### Coisas que ficaram sabidamente por fazer
-
-- O `requirements.txt` continua sem versões (item 0.1, depende do servidor).
-- Os containers de produção (Etapa 4) nunca foram executados: não há Docker
-  nesta máquina. O conteúdo que eles servem foi verificado; a orquestração não.
-- O pacote de JavaScript continua com ~1 MB num arquivo só. Comprimido são
-  ~350 KB, o que é aceitável, mas dividir em pedaços melhoraria.
-- A rede da faculdade continua sem investigação, por decisão do dono do projeto.
+| Script | Para quê |
+|--------|----------|
+| `scripts/verificar.ps1` | um comando: ambiente, 217 testes, lint e build |
+| `scripts/rodar_local.ps1` | abre o AcessiLab na máquina, sem Docker |
+| `scripts/auditar_a_si_mesmo.py` | roda o AxeCore no próprio AcessiLab, nas cinco telas |
+| `scripts/conferir_casos_dificeis.py` | percorre a lista de "Qualidade Esperada" do `AGENTS.md` pela interface |
+| `scripts/gerar_pdf.py` | gera o PDF do documento explicativo |
+| `.vscode/` | depurar, testar e rodar tarefas direto pelo editor |

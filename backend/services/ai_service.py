@@ -250,10 +250,21 @@ async def gerar_resposta_chat(mensagem_usuario: str) -> dict:
     log_IA("Iniciando processamento de nova mensagem.")
 
     if not API_KEY:
-        logger.error("Chave da API Gemini ausente.")
+        # O detalhe fica no log, onde é útil para quem mantém o sistema.
+        logger.error(
+            "Chave da API Gemini ausente: defina GEMINI_API_KEY no backend/.env "
+            "para o assistente funcionar."
+        )
+
+        # Para o usuário, uma frase que ele entende e que não expõe como o
+        # sistema é feito por dentro. Regra do AGENTS.md: detalhe técnico vai
+        # para o log, não para a tela.
         return {
             "status": "erro",
-            "mensagem": "Erro interno: Chave da API não configurada.",
+            "mensagem": (
+                "O assistente de IA não está disponível no momento. "
+                "A análise de acessibilidade continua funcionando normalmente."
+            ),
         }
 
     # O PyMongo e sincrono: chamado direto aqui dentro, ele TRAVA o laco de
