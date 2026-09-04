@@ -24,12 +24,12 @@ const techs = ['React', 'FastAPI', 'AxeCore', 'Playwright', 'IA']
 
 export default function ProjectFooter({ compact = false }) {
   return (
-    <footer className="border-t border-slate-200 bg-white">
+    <footer className="border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
       <div className={`mx-auto w-full max-w-6xl px-4 sm:px-6 ${compact ? 'py-5' : 'py-7'}`}>
-        <div className="grid gap-6 text-sm text-slate-600 lg:grid-cols-[1.2fr_1fr_1fr]">
+        <div className="grid gap-6 text-sm text-slate-600 dark:text-slate-400 lg:grid-cols-[1.2fr_1fr_1fr]">
           <section>
-            <div className="flex items-center gap-2 font-semibold text-slate-950">
-              <Layers3 size={18} className="text-blue-700" aria-hidden="true" />
+            <div className="flex items-center gap-2 font-semibold text-slate-950 dark:text-slate-50">
+              <Layers3 size={18} className="text-blue-700 dark:text-blue-400" aria-hidden="true" />
               Sobre o projeto
             </div>
             <p className="mt-2 max-w-xl leading-6">
@@ -40,7 +40,7 @@ export default function ProjectFooter({ compact = false }) {
               {techs.map((tech) => (
                 <span
                   key={tech}
-                  className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600"
+                  className="rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-slate-400"
                 >
                   {tech}
                 </span>
@@ -49,8 +49,8 @@ export default function ProjectFooter({ compact = false }) {
           </section>
 
           <section>
-            <div className="flex items-center gap-2 font-semibold text-slate-950">
-              <GraduationCap size={18} className="text-blue-700" aria-hidden="true" />
+            <div className="flex items-center gap-2 font-semibold text-slate-950 dark:text-slate-50">
+              <GraduationCap size={18} className="text-blue-700 dark:text-blue-400" aria-hidden="true" />
               TCC
             </div>
             <p className="mt-2 leading-6">
@@ -61,8 +61,8 @@ export default function ProjectFooter({ compact = false }) {
           </section>
 
           <section>
-            <div className="flex items-center gap-2 font-semibold text-slate-950">
-              <UserRound size={18} className="text-blue-700" aria-hidden="true" />
+            <div className="flex items-center gap-2 font-semibold text-slate-950 dark:text-slate-50">
+              <UserRound size={18} className="text-blue-700 dark:text-blue-400" aria-hidden="true" />
               Gabriel Lourenco de Oliveira
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -72,7 +72,7 @@ export default function ProjectFooter({ compact = false }) {
                   href={link.href}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 font-medium text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-800"
+                  className="inline-flex items-center gap-2 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-medium text-slate-700 dark:text-slate-300 transition hover:border-blue-200 dark:hover:border-blue-700 hover:bg-blue-50 dark:hover:bg-blue-950 hover:text-blue-800 dark:hover:text-blue-300"
                 >
                   <link.Icon size={16} aria-hidden="true" />
                   {link.label}

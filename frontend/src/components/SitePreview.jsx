@@ -89,20 +89,20 @@ export default function SitePreview({
     : 1
 
   return (
-    <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+    <section className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
       <h2>
         <button
           type="button"
           onClick={() => setAberto(!aberto)}
           aria-expanded={aberto}
           aria-controls="painel-do-site"
-          className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition hover:bg-slate-50"
+          className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800"
         >
-          <span className="flex items-center gap-2 text-sm font-semibold text-slate-950">
-            <IconeImagem size={17} className="text-blue-700" aria-hidden="true" />
+          <span className="flex items-center gap-2 text-sm font-semibold text-slate-950 dark:text-slate-50">
+            <IconeImagem size={17} className="text-blue-700 dark:text-blue-400" aria-hidden="true" />
             Visual do site
             {temCaptura && (
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+              <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-400">
                 {captura.marcas.length} marcado{captura.marcas.length === 1 ? '' : 's'}
               </span>
             )}
@@ -110,28 +110,28 @@ export default function SitePreview({
           <ChevronDown
             size={18}
             aria-hidden="true"
-            className={`shrink-0 text-slate-500 transition-transform ${aberto ? 'rotate-180' : ''}`}
+            className={`shrink-0 text-slate-500 dark:text-slate-400 transition-transform ${aberto ? 'rotate-180' : ''}`}
           />
         </button>
       </h2>
 
       <div id="painel-do-site" hidden={!aberto}>
         {!temCaptura ? (
-          <p className="border-t border-slate-100 px-4 py-4 text-sm leading-6 text-slate-600">
+          <p className="border-t border-slate-100 dark:border-slate-800 px-4 py-4 text-sm leading-6 text-slate-600 dark:text-slate-400">
             A imagem desta pagina nao pode ser gerada. Isso acontece quando o
             site bloqueia a captura ou quando o recurso esta desligado no
             servidor. O relatorio ao lado continua completo.
           </p>
         ) : (
-          <div className="border-t border-slate-100">
-            <div className="flex items-start gap-2 bg-slate-50 px-4 py-2.5 text-xs leading-5 text-slate-600">
+          <div className="border-t border-slate-100 dark:border-slate-800">
+            <div className="flex items-start gap-2 bg-slate-50 dark:bg-slate-800 px-4 py-2.5 text-xs leading-5 text-slate-600 dark:text-slate-400">
               <Info size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
               <p>
                 Foto da pagina no momento da analise, com os problemas marcados.
                 {captura.elementos_sem_posicao > 0 && (
                   <>
                     {' '}
-                    <strong className="font-semibold text-slate-700">
+                    <strong className="font-semibold text-slate-700 dark:text-slate-300">
                       {captura.elementos_sem_posicao} problema
                       {captura.elementos_sem_posicao === 1 ? '' : 's'} nao aparece
                       {captura.elementos_sem_posicao === 1 ? '' : 'm'} aqui
@@ -144,8 +144,8 @@ export default function SitePreview({
               </p>
             </div>
 
-            <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-4 py-2">
-              <p className="text-xs text-slate-500">
+            <div className="flex items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-800 px-4 py-2">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 {captura.largura} x {captura.altura} pixels
               </p>
               {/*
@@ -157,14 +157,14 @@ export default function SitePreview({
                 href={`/analisar/${ticketId}/captura`}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 underline underline-offset-2 hover:text-blue-900"
+                className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 dark:text-blue-400 underline underline-offset-2 hover:text-blue-900 dark:hover:text-blue-200"
               >
                 <Maximize2 size={13} aria-hidden="true" />
                 Abrir a foto em tamanho real
               </a>
             </div>
 
-            <div ref={areaRef} className="max-h-[70vh] overflow-auto bg-slate-100 p-2">
+            <div ref={areaRef} className="max-h-[70vh] overflow-auto bg-slate-100 dark:bg-slate-800 p-2">
               <div
                 className="relative mx-auto"
                 style={{
@@ -173,13 +173,13 @@ export default function SitePreview({
                 }}
               >
                 {status === 'carregando' && (
-                  <p className="absolute inset-0 flex items-center justify-center text-sm text-slate-500">
+                  <p className="absolute inset-0 flex items-center justify-center text-sm text-slate-500 dark:text-slate-400">
                     Carregando a imagem da pagina...
                   </p>
                 )}
 
                 {status === 'erro' ? (
-                  <p className="absolute inset-0 flex items-center justify-center px-4 text-center text-sm text-slate-600">
+                  <p className="absolute inset-0 flex items-center justify-center px-4 text-center text-sm text-slate-600 dark:text-slate-400">
                     A imagem desta analise nao esta mais disponivel. Analise o
                     site de novo para gerar outra.
                   </p>
@@ -191,7 +191,7 @@ export default function SitePreview({
                     height={captura.altura}
                     onLoad={() => setEstadoImagem({ ticket: ticketId, status: 'ok' })}
                     onError={() => setEstadoImagem({ ticket: ticketId, status: 'erro' })}
-                    className="block h-full w-full rounded border border-slate-300 bg-white"
+                    className="block h-full w-full rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900"
                   />
                 )}
 

@@ -7,6 +7,7 @@ import ChatWidget from './components/ChatWidget'
 import IssueList from './components/IssueList'
 import ProjectFooter from './components/ProjectFooter'
 import UrlAnalyzerForm from './components/UrlAnalyzerForm'
+import { useTema } from './useTema'
 import SitePreview from './components/SitePreview'
 import { CheckCircle2, ListChecks, WandSparkles } from 'lucide-react'
 
@@ -73,6 +74,8 @@ function mensagemDeErro(error, padrao) {
 const CHAVE_PAINEL = 'acessilab:painel-do-site-aberto'
 
 function App() {
+  const { escuro, alternarTema } = useTema()
+
   const [url, setUrl] = useState('')
   const [resultado, setResultado] = useState(null)
   const [carregando, setCarregando] = useState(false)
@@ -319,8 +322,17 @@ function App() {
     enviarMensagemIA(prompt)
   }
 
+  // O fundo da pagina usa o tom mais ESCURO da escala, e nao o do meio.
+  //
+  // No modo claro a hierarquia e: pagina cinza claro, paineis brancos -- os
+  // paineis sao mais claros que o fundo e por isso "saltam". No escuro isso
+  // precisa se inverter: pagina quase preta (slate-950), paineis um degrau
+  // acima (slate-900), areas de apoio mais um (slate-800).
+  //
+  // A conversao automatica tinha mapeado o fundo para slate-800, deixando a
+  // pagina mais clara que os paineis e achatando a hierarquia inteira.
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 font-sans text-slate-950">
+    <div className="flex min-h-screen flex-col bg-slate-50 dark:bg-slate-950 font-sans text-slate-950 dark:text-slate-50">
       {/*
         Link para pular direto ao conteudo.
 
@@ -336,10 +348,10 @@ function App() {
         Pular para o conteudo
       </a>
 
-      <AppHeader onSoon={mostrarRecursoFuturo} />
+      <AppHeader onSoon={mostrarRecursoFuturo} escuro={escuro} alternarTema={alternarTema} />
 
       {avisoInterface && (
-        <div className="fixed left-1/2 top-20 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-lg">
+        <div className="fixed left-1/2 top-20 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3 text-sm font-medium text-slate-700 dark:text-slate-300 shadow-lg">
           {avisoInterface}
         </div>
       )}
@@ -348,10 +360,10 @@ function App() {
         <>
           <main id="conteudo-principal" tabIndex={-1} className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-10 sm:px-6">
             <section className="mx-auto w-full max-w-4xl text-center">
-              <h1 className="mx-auto max-w-3xl text-4xl font-semibold tracking-normal text-slate-950 sm:text-5xl">
+              <h1 className="mx-auto max-w-3xl text-4xl font-semibold tracking-normal text-slate-950 dark:text-slate-50 sm:text-5xl">
                 Teste a acessibilidade do seu site
               </h1>
-              <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-slate-600">
+              <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-slate-600 dark:text-slate-400">
                 Informe uma URL publica para receber um relatorio organizado, entender o que precisa
                 de atencao e pedir ajuda da IA para corrigir os pontos encontrados.
               </p>
@@ -368,20 +380,20 @@ function App() {
               </div>
 
               <div className="mx-auto mt-6 grid max-w-3xl gap-3 text-left sm:grid-cols-3">
-                <div className="rounded-lg border border-slate-200 bg-white p-3">
-                  <CheckCircle2 size={18} className="text-blue-700" aria-hidden="true" />
-                  <p className="mt-2 text-sm font-semibold text-slate-950">Analise automatica</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-600">O sistema carrega a pagina e procura problemas comuns.</p>
+                <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
+                  <CheckCircle2 size={18} className="text-blue-700 dark:text-blue-400" aria-hidden="true" />
+                  <p className="mt-2 text-sm font-semibold text-slate-950 dark:text-slate-50">Analise automatica</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-400">O sistema carrega a pagina e procura problemas comuns.</p>
                 </div>
-                <div className="rounded-lg border border-slate-200 bg-white p-3">
-                  <ListChecks size={18} className="text-blue-700" aria-hidden="true" />
-                  <p className="mt-2 text-sm font-semibold text-slate-950">Relatorio claro</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-600">Os achados aparecem por gravidade e elemento afetado.</p>
+                <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
+                  <ListChecks size={18} className="text-blue-700 dark:text-blue-400" aria-hidden="true" />
+                  <p className="mt-2 text-sm font-semibold text-slate-950 dark:text-slate-50">Relatorio claro</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-400">Os achados aparecem por gravidade e elemento afetado.</p>
                 </div>
-                <div className="rounded-lg border border-slate-200 bg-white p-3">
-                  <WandSparkles size={18} className="text-blue-700" aria-hidden="true" />
-                  <p className="mt-2 text-sm font-semibold text-slate-950">Ajuda com IA</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-600">Peça explicacoes e exemplos de correcao quando precisar.</p>
+                <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
+                  <WandSparkles size={18} className="text-blue-700 dark:text-blue-400" aria-hidden="true" />
+                  <p className="mt-2 text-sm font-semibold text-slate-950 dark:text-slate-50">Ajuda com IA</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-400">Peça explicacoes e exemplos de correcao quando precisar.</p>
                 </div>
               </div>
             </section>
@@ -392,7 +404,7 @@ function App() {
       ) : (
         <>
           <main id="conteudo-principal" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
-            <section className="mb-5 rounded-lg border border-slate-200 bg-white p-4">
+            <section className="mb-5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
               <UrlAnalyzerForm
                 url={url}
                 setUrl={setUrl}

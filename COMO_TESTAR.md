@@ -283,15 +283,21 @@ cd frontend; npm audit
 cd backend; .venv\Scripts\python.exe ..\scripts\auditar_a_si_mesmo.py
 ```
 
-Roda o AxeCore — a mesma biblioteca do produto — nas quatro telas do site
-(inicial, erro de campo, relatório com problemas, chat aberto) e depois testa
-com teclado o que o AxeCore não alcança: se o link "pular para o conteúdo"
-aparece ao receber foco, se o Enter leva ao conteúdo, se abrir o chat move o
-foco para o campo e se `Esc` devolve o foco ao botão.
+Roda o AxeCore — a mesma biblioteca do produto — nas **cinco telas** do site
+(inicial, erro de campo, relatório com problemas, painel do site aberto, chat
+aberto), **nos dois temas** (claro e escuro), e depois testa com teclado o que
+o AxeCore não alcança: se o link "pular para o conteúdo" aparece ao receber
+foco, se o Enter leva ao conteúdo, se abrir o chat move o foco para o campo e
+se `Esc` devolve o foco ao botão.
 
-Hoje o resultado é **zero violações e zero falhas de teclado**. Esse número é
-um resultado citável na defesa — e este comando é como você confere que ele
-continua verdadeiro.
+Hoje o resultado é **zero violações e zero falhas de teclado, nos dois temas**.
+Esse número é um resultado citável na defesa — e este comando é como você
+confere que ele continua verdadeiro.
+
+> Testar os dois temas não é exagero: no modo escuro cada cor precisa de um par
+> novo, e é ali que erro de contraste aparece. Ao implementar o modo escuro,
+> dois textos ficaram invisíveis (quase pretos sobre fundo quase preto) sem que
+> nada quebrasse no modo claro.
 
 > Por que não dá para pedir ao próprio AcessiLab que analise `localhost`: a
 > proteção contra SSRF da Etapa 1 recusa endereços internos, e faz isso certo.

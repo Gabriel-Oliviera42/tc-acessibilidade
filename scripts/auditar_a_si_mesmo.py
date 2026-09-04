@@ -205,9 +205,9 @@ async def checar_comportamento(pagina) -> int:
     return falhas
 
 
-async def auditar(endereco: str) -> int:
+async def auditar(endereco: str, tema: str = "claro") -> int:
     """
-    Audita as tres telas que o AcessiLab tem.
+    Audita as telas que o AcessiLab tem, num tema.
 
     Auditar so a tela inicial daria uma falsa sensacao de aprovacao: a maior
     parte do conteudo -- o relatorio, a lista de problemas, o chat -- so existe
@@ -220,14 +220,30 @@ async def auditar(endereco: str) -> int:
 
         try:
             pagina = await navegador.new_page()
+
+            # O tema e gravado ANTES de abrir a pagina: assim o site ja nasce
+            # no tema certo, e nao pisca do claro para o escuro. Sem isto, a
+            # auditoria poderia medir o contraste no meio da troca.
             await pagina.goto(endereco, wait_until="load", timeout=30000)
+            await pagina.evaluate(
+                "(t) => localStorage.setItem('acessilab:tema', t)", tema
+            )
+            await pagina.reload(wait_until="load", timeout=30000)
             await pagina.wait_for_timeout(1500)
 
             titulo = await pagina.title()
 
+            confere_tema = await pagina.evaluate(
+                "() => document.documentElement.classList.contains('dark')"
+            )
+            esperado = tema == "escuro"
+            if confere_tema != esperado:
+                print(f"  [aviso] o tema '{tema}' nao foi aplicado; a auditoria seria enganosa.")
+                return 1
+
             print()
             print("=" * 74)
-            print("  AUDITORIA DO PROPRIO ACESSILAB")
+            print(f"  AUDITORIA DO PROPRIO ACESSILAB  --  TEMA {tema.upper()}")
             print(f"  {endereco}  --  '{titulo}'")
             print("=" * 74)
 
@@ -321,11 +337,27 @@ async def auditar(endereco: str) -> int:
     return 0 if total_de_violacoes == 0 else 1
 
 
+async def auditar_os_dois_temas(endereco: str) -> int:
+    """
+    Roda a auditoria no tema claro e no escuro.
+
+    Auditar so um dos dois deixaria metade da interface sem conferencia -- e o
+    modo escuro e justamente onde erro de contraste aparece, porque cada cor
+    precisa de um par novo. Nos testes desta etapa, dois textos ficaram
+    invisiveis no escuro (quase pretos sobre fundo quase preto) sem que nada
+    quebrasse no claro.
+    """
+    total = 0
+    for tema in ("claro", "escuro"):
+        total += await auditar(endereco, tema)
+    return 0 if total == 0 else 1
+
+
 def main() -> int:
     endereco = sys.argv[1] if len(sys.argv) > 1 else PADRAO
 
     try:
-        return asyncio.run(auditar(endereco))
+        return asyncio.run(auditar_os_dois_temas(endereco))
     except Exception as erro:
         print()
         print(f"  Nao consegui auditar {endereco}: {erro}")

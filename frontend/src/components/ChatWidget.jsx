@@ -21,7 +21,7 @@ const CodeBlock = ({ inline, className, children, ...props }) => {
         <button
           type="button"
           onClick={copiarParaAreaDeTransferencia}
-          className="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-md bg-slate-700 px-2 py-1 text-xs font-medium text-slate-100 opacity-0 transition group-hover:opacity-100"
+          className="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-md bg-slate-700 px-2 py-1 text-xs font-medium text-slate-100 dark:text-slate-100 opacity-0 transition group-hover:opacity-100"
         >
           {copiado ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
           {copiado ? 'Copiado' : 'Copiar'}
@@ -41,7 +41,7 @@ const CodeBlock = ({ inline, className, children, ...props }) => {
   }
 
   return (
-    <code className="rounded bg-slate-200 px-1.5 py-0.5 font-mono text-[0.8em] text-slate-800" {...props}>
+    <code className="rounded bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 font-mono text-[0.8em] text-slate-800 dark:text-slate-200" {...props}>
       {children}
     </code>
   )
@@ -101,9 +101,9 @@ export default function ChatWidget({
         <div
           role="dialog"
           aria-label="Assistente de acessibilidade"
-          className="mb-4 flex h-[540px] w-[min(calc(100vw-2rem),400px)] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl"
+          className="mb-4 flex h-[540px] w-[min(calc(100vw-2rem),400px)] flex-col overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl"
         >
-          <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
+          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3">
             <div className="flex items-center gap-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-700 text-white">
                 <Bot size={18} aria-hidden="true" />
@@ -116,14 +116,14 @@ export default function ChatWidget({
                   violacao que a auditoria do AcessiLab nele mesmo encontrou.
                   O tamanho visual continua igual; o que muda e a estrutura.
                 */}
-                <h2 className="text-sm font-semibold leading-tight text-slate-950">Assistente IA</h2>
-                <p className="text-xs text-slate-500">Ajuda para entender e corrigir erros</p>
+                <h2 className="text-sm font-semibold leading-tight text-slate-950 dark:text-slate-50">Assistente IA</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Ajuda para entender e corrigir erros</p>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setChatAberto(false)}
-              className="rounded-md p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+              className="rounded-md p-2 text-slate-500 dark:text-slate-400 transition hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100"
               aria-label="Fechar assistente"
             >
               <X size={18} aria-hidden="true" />
@@ -142,14 +142,14 @@ export default function ChatWidget({
             aria-live="polite"
             aria-atomic="false"
             aria-label="Conversa com o assistente"
-            className="flex flex-1 flex-col gap-3 overflow-y-auto bg-slate-50 p-4"
+            className="flex flex-1 flex-col gap-3 overflow-y-auto bg-slate-50 dark:bg-slate-800 p-4"
           >
             {mensagens.map((msg, index) => (
               <div
                 key={index}
                 className={`max-w-[92%] rounded-lg border p-3 text-sm shadow-sm ${
                   msg.autor === 'ia'
-                    ? 'self-start border-slate-200 bg-white text-slate-800'
+                    ? 'self-start border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200'
                     : 'self-end border-blue-700 bg-blue-700 text-white'
                 }`}
               >
@@ -166,7 +166,7 @@ export default function ChatWidget({
             ))}
 
             {chatCarregando && (
-              <div className="flex h-10 w-16 items-center gap-1.5 self-start rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
+              <div className="flex h-10 w-16 items-center gap-1.5 self-start rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 shadow-sm">
                 {/* As bolinhas nao dizem nada a quem nao ve a tela. */}
                 <span className="sr-only">Escrevendo a resposta...</span>
                 <span className="h-2 w-2 animate-bounce rounded-full bg-blue-700" aria-hidden="true"></span>
@@ -178,8 +178,8 @@ export default function ChatWidget({
             <div ref={chatFimRef} />
           </div>
 
-          <div className="border-t border-slate-200 bg-white p-3">
-            <div className="flex overflow-hidden rounded-lg border border-slate-300 bg-white focus-within:border-blue-600 focus-within:ring-4 focus-within:ring-blue-100">
+          <div className="border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
+            <div className="flex overflow-hidden rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 focus-within:border-blue-600 focus-within:ring-4 focus-within:ring-blue-100">
               <input
                 ref={campoRef}
                 type="text"
@@ -190,7 +190,7 @@ export default function ChatWidget({
                   if (event.key === 'Enter' && !chatCarregando) enviarMensagemIA(inputChat)
                 }}
                 placeholder="Pergunte como resolver um erro..."
-                className="min-w-0 flex-1 bg-transparent px-3 py-3 text-sm text-slate-800 outline-none placeholder:text-slate-400"
+                className="min-w-0 flex-1 bg-transparent px-3 py-3 text-sm text-slate-800 dark:text-slate-200 outline-none placeholder:text-slate-400"
               />
               <button
                 type="button"
@@ -213,7 +213,7 @@ export default function ChatWidget({
         onClick={() => setChatAberto(!chatAberto)}
         className={`flex h-14 w-14 items-center justify-center rounded-full border shadow-xl transition ${
           chatAberto
-            ? 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+            ? 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
             : 'border-blue-700 bg-blue-700 text-white hover:bg-blue-800'
         }`}
         aria-label={chatAberto ? 'Fechar assistente IA' : 'Abrir assistente IA'}
