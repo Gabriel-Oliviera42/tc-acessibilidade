@@ -256,7 +256,24 @@ async def auditar(endereco: str) -> int:
                 print(f"  [aviso] Nao consegui chegar na tela de relatorio: {erro}")
                 print("          O backend esta rodando na porta 8000?")
 
-            # 4. Chat aberto
+            # 4. Painel do site aberto, com a foto e os retangulos.
+            #
+            # Ele comeca fechado, entao sem abrir de proposito a auditoria
+            # nunca veria a interface nova -- justamente a que tem mais
+            # elementos interativos por metro quadrado.
+            try:
+                await pagina.click('[aria-controls="painel-do-site"]')
+                await pagina.wait_for_timeout(4000)
+
+                marcas = await pagina.locator("#painel-do-site button[data-chave]").count()
+                total_de_violacoes += relatar(
+                    f"painel do site aberto ({marcas} marcacoes sobre a foto)",
+                    (await axe.run(pagina)).response,
+                )
+            except Exception as erro:
+                print(f"  [aviso] Nao consegui abrir o painel do site: {erro}")
+
+            # 5. Chat aberto
             try:
                 await pagina.click('button[aria-label*="assistente" i]')
                 await pagina.wait_for_timeout(800)
@@ -267,7 +284,7 @@ async def auditar(endereco: str) -> int:
             except Exception as erro:
                 print(f"  [aviso] Nao consegui abrir o chat: {erro}")
 
-            # 5. O que o AxeCore nao alcanca. Recarrega para comecar do zero.
+            # 6. O que o AxeCore nao alcanca. Recarrega para comecar do zero.
             await pagina.goto(endereco, wait_until="load", timeout=30000)
             await pagina.wait_for_timeout(1200)
             total_de_violacoes += await checar_comportamento(pagina)

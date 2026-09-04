@@ -68,6 +68,7 @@ def test_as_etapas_estao_na_ordem_em_que_acontecem():
         "carregando_pagina",
         "executando_axe",
         "montando_relatorio",
+        "capturando_pagina",
     ]
 
 

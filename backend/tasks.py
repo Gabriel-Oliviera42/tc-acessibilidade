@@ -64,7 +64,13 @@ def tarefa_analisar_site(self, url: str):
 
     try:
         resultado = rodar_corrotina(
-            executar_analise_completa(url, ao_progredir=publicar_progresso)
+            executar_analise_completa(
+                url,
+                ao_progredir=publicar_progresso,
+                # O id da tarefa nomeia o arquivo da captura, e e o mesmo
+                # ticket que o frontend usa para pedir a imagem depois.
+                ticket_id=self.request.id or "",
+            )
         )
     except SoftTimeLimitExceeded:
         # A tarefa passou do tempo maximo. Chegar aqui significa que a analise

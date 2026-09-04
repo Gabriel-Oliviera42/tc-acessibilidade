@@ -7,7 +7,8 @@ import ChatWidget from './components/ChatWidget'
 import IssueList from './components/IssueList'
 import ProjectFooter from './components/ProjectFooter'
 import UrlAnalyzerForm from './components/UrlAnalyzerForm'
-import { Camera, CheckCircle2, ListChecks, WandSparkles } from 'lucide-react'
+import SitePreview from './components/SitePreview'
+import { CheckCircle2, ListChecks, WandSparkles } from 'lucide-react'
 
 // Quanto tempo, no maximo, vale a pena continuar perguntando "ja acabou?".
 //
@@ -69,6 +70,8 @@ function mensagemDeErro(error, padrao) {
   return padrao
 }
 
+const CHAVE_PAINEL = 'acessilab:painel-do-site-aberto'
+
 function App() {
   const [url, setUrl] = useState('')
   const [resultado, setResultado] = useState(null)
@@ -77,6 +80,28 @@ function App() {
   const [statusAnalise, setStatusAnalise] = useState('')
   const [avisoInterface, setAvisoInterface] = useState('')
   const [erroDeCampo, setErroDeCampo] = useState('')
+  const [ticketAtual, setTicketAtual] = useState(null)
+  // Chave do problema em foco, compartilhada entre a lista e a foto: e ela que
+  // liga os dois sentidos (clicar no erro destaca o retangulo, e vice-versa).
+  const [erroSelecionado, setErroSelecionado] = useState(null)
+
+  // Fechado por padrao na primeira visita: quem so quer o relatorio nao paga o
+  // custo de baixar uma imagem que pode ter varios MB. A escolha e lembrada.
+  const [painelDoSiteAberto, setPainelDoSiteAberto] = useState(() => {
+    try {
+      return window.localStorage.getItem(CHAVE_PAINEL) === 'sim'
+    } catch {
+      return false
+    }
+  })
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(CHAVE_PAINEL, painelDoSiteAberto ? 'sim' : 'nao')
+    } catch {
+      // Navegador com armazenamento bloqueado: so perde a preferencia.
+    }
+  }, [painelDoSiteAberto])
 
   const [chatAberto, setChatAberto] = useState(false)
   const [mensagens, setMensagens] = useState([
@@ -119,6 +144,18 @@ function App() {
   }
 
   const telaInicial = !carregando && !erroBackend && !resultado
+
+  // Quais problemas tem retangulo na foto. So esses ganham o botao "Ver na
+  // foto" na lista -- oferecer o botao para um erro sem marca seria prometer
+  // algo que nao acontece.
+  const chavesComMarca = new Set(
+    (resultado?.captura?.marcas || []).map((marca) => marca.chave)
+  )
+
+  const verNaFoto = (chave) => {
+    setPainelDoSiteAberto(true)
+    setErroSelecionado(chave)
+  }
 
   const mostrarRecursoFuturo = (recurso) => {
     setAvisoInterface(`${recurso} sera adicionado em uma etapa futura.`)
@@ -166,6 +203,8 @@ function App() {
         { signal: controle.signal }
       )
       const ticketId = response.data.ticket_id
+      setTicketAtual(ticketId)
+      setErroSelecionado(null)
       setStatusAnalise(response.data.mensagem || 'Analise colocada na fila.')
 
       if (!ticketId) {
@@ -364,23 +403,41 @@ function App() {
 
             <AnalysisSummary resultado={resultado} contagem={contagem} />
 
-            <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+            {/*
+              A coluna da direita cresce quando o painel do site esta aberto.
+
+              Com os 300px de sempre, a foto de uma pagina de 1280px de largura
+              ficava reduzida a menos de 200px na tela -- tecnicamente correta e
+              completamente ilegivel. Aberto, o painel divide a largura por
+              igual com o relatorio.
+            */}
+            <div
+              className={`mt-5 grid gap-5 ${
+                painelDoSiteAberto
+                  ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'
+                  : 'lg:grid-cols-[minmax(0,1fr)_300px]'
+              }`}
+            >
               <div className="space-y-5">
                 <AnalysisStatus statusAnalise={statusAnalise} erroBackend={erroBackend} />
-                <IssueList resultado={resultado} perguntarSobreErro={perguntarSobreErro} />
+                <IssueList
+                  resultado={resultado}
+                  perguntarSobreErro={perguntarSobreErro}
+                  erroSelecionado={erroSelecionado}
+                  chavesComMarca={chavesComMarca}
+                  aoVerNaFoto={verNaFoto}
+                />
               </div>
 
               <aside className="space-y-5">
-                <section className="rounded-lg border border-slate-200 bg-white p-4">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-slate-950">
-                    <Camera size={17} className="text-blue-700" aria-hidden="true" />
-                    Visual do site
-                  </div>
-                  <p className="mt-2 text-sm leading-6 text-slate-600">
-                    Em uma etapa futura, este painel pode mostrar uma captura da pagina analisada
-                    para ajudar a localizar os problemas no contexto visual.
-                  </p>
-                </section>
+                <SitePreview
+                  ticketId={ticketAtual}
+                  captura={resultado?.captura}
+                  aberto={painelDoSiteAberto}
+                  setAberto={setPainelDoSiteAberto}
+                  erroSelecionado={erroSelecionado}
+                  aoSelecionarMarca={setErroSelecionado}
+                />
               </aside>
             </div>
           </main>

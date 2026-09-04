@@ -1,4 +1,4 @@
-import { Bot, Code2, Layers3, MessageCircle, ShieldAlert } from 'lucide-react'
+import { BookOpen, Bot, Code2, Crosshair, Layers3, MessageCircle, ShieldAlert } from 'lucide-react'
 
 const severityLabels = {
   critical: 'Critico',
@@ -21,7 +21,13 @@ const severityOrder = {
   minor: 3,
 }
 
-export default function IssueList({ resultado, perguntarSobreErro }) {
+export default function IssueList({
+  resultado,
+  perguntarSobreErro,
+  erroSelecionado,
+  chavesComMarca,
+  aoVerNaFoto,
+}) {
   if (!resultado) {
     return (
       <section className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-600">
@@ -58,16 +64,22 @@ export default function IssueList({ resultado, perguntarSobreErro }) {
           Lista de problemas ({resultado.total_erros})
         </h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-          Esta primeira lista mostra cada elemento afetado. A estrutura ja deixa espaco para
-          agrupar por regra, filtrar por severidade e exibir referencias WCAG com mais detalhes.
+          Cada item e um elemento afetado, do mais grave para o menos grave, com o criterio
+          WCAG correspondente. Onde houver "Ver na foto", da para localizar o elemento na
+          imagem da pagina.
         </p>
       </div>
 
       <div className="max-h-[calc(100vh-26rem)] min-h-[26rem] space-y-3 overflow-y-auto pr-2">
         {errosOrdenados.map((erro, index) => (
           <article
-            key={`${erro.id}-${index}`}
-            className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm"
+            key={erro.chave || `${erro.id}-${index}`}
+            data-chave={erro.chave}
+            className={`overflow-hidden rounded-lg border bg-white shadow-sm transition ${
+              erroSelecionado && erroSelecionado === erro.chave
+                ? 'border-blue-600 ring-2 ring-blue-200'
+                : 'border-slate-200'
+            }`}
           >
             <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
@@ -86,16 +98,60 @@ export default function IssueList({ resultado, perguntarSobreErro }) {
                 </div>
 
                 <h3 className="mt-3 text-lg font-semibold leading-7 text-slate-950">{erro.ajuda}</h3>
+
+                {(erro.wcag?.length > 0 || erro.ajuda_url) && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    {erro.wcag?.map((criterio) => (
+                      <span
+                        key={criterio}
+                        className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[0.7rem] uppercase tracking-wide text-slate-600"
+                      >
+                        {criterio}
+                      </span>
+                    ))}
+
+                    {erro.ajuda_url && (
+                      <a
+                        href={erro.ajuda_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 underline underline-offset-2 hover:text-blue-900"
+                      >
+                        <BookOpen size={13} aria-hidden="true" />
+                        Ver a regra explicada
+                      </a>
+                    )}
+                  </div>
+                )}
               </div>
 
-              <button
-                type="button"
-                onClick={() => perguntarSobreErro(erro)}
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800 transition hover:bg-blue-100"
-              >
-                <MessageCircle size={16} aria-hidden="true" />
-                Perguntar a IA
-              </button>
+              <div className="flex shrink-0 flex-wrap items-start gap-2">
+                {/*
+                  Um botao de verdade, e nao um clique no cartao inteiro.
+                  Article com onClick nao e alcancavel por teclado -- seria
+                  criar uma barreira de acessibilidade dentro da ferramenta que
+                  existe para encontrar barreiras de acessibilidade.
+                */}
+                {chavesComMarca?.has(erro.chave) && (
+                  <button
+                    type="button"
+                    onClick={() => aoVerNaFoto?.(erro.chave)}
+                    className="inline-flex items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                  >
+                    <Crosshair size={16} aria-hidden="true" />
+                    Ver na foto
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => perguntarSobreErro(erro)}
+                  className="inline-flex items-center justify-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800 transition hover:bg-blue-100"
+                >
+                  <MessageCircle size={16} aria-hidden="true" />
+                  Perguntar a IA
+                </button>
+              </div>
             </div>
 
             <div className="grid gap-4 p-4">

@@ -10,6 +10,7 @@ from playwright.async_api import async_playwright, TimeoutError as PlaywrightTim
 from core.config import settings
 from core.logging_config import get_logger
 from core.url_guard import validar_url_para_analise
+from services.captura_service import capturar_pagina_marcada, limpar_capturas_antigas
 from database import obter_colecao_analises
 
 
@@ -57,16 +58,20 @@ ETAPAS = {
     "carregando_pagina": "Carregando a pagina do site.",
     "executando_axe": "Procurando problemas de acessibilidade.",
     "montando_relatorio": "Montando o relatorio.",
+    "capturando_pagina": "Tirando uma foto da pagina para marcar os problemas.",
 }
 
 
-async def executar_analise_completa(url: str, ao_progredir=None):
+async def executar_analise_completa(url: str, ao_progredir=None, ticket_id: str = ""):
     """
     Analisa a acessibilidade de uma pagina.
 
     `ao_progredir` e opcional e recebe (etapa, mensagem) a cada passo real. O
     worker usa isso para o usuario ver onde a analise esta; nos testes fica
     None e nada muda.
+
+    `ticket_id` nomeia o arquivo da captura da pagina. Vazio desliga a captura,
+    que e o caso dos testes e de qualquer chamada direta ao analisador.
     """
     tempo_inicio_total = time.time()
 
@@ -81,6 +86,9 @@ async def executar_analise_completa(url: str, ao_progredir=None):
 
     log_motor("Iniciando analise")
     log_motor(f"URL solicitada: {url}")
+
+    if settings.captura_ativa:
+        limpar_capturas_antigas()
 
     avisar("validando_endereco")
 
@@ -261,14 +269,28 @@ async def executar_analise_completa(url: str, ao_progredir=None):
                         contagem_impacto[impacto] += 1
 
                     for node in erro.get("nodes", []):
-                        total_elementos_afetados += 1
                         relatorio_limpo.append({
+                            # A chave liga este item ao retangulo desenhado
+                            # sobre a captura. Precisa ser montada exatamente
+                            # como em captura_service.montar_seletores().
+                            "chave": f"{erro['id']}#{total_elementos_afetados}",
                             "id": erro["id"],
                             "impacto": node.get("impact", impacto),
                             "descricao": erro.get("description", "Sem descricao"),
                             "ajuda": erro.get("help", "Sem ajuda"),
                             "elemento_html": node.get("html", "N/A"),
+                            # O AxeCore ja devolve o link da documentacao e os
+                            # criterios WCAG violados, e o codigo jogava fora.
+                            # Numa ferramenta de acessibilidade, nao mostrar o
+                            # criterio e dinheiro na mesa. Nao muda contagem
+                            # nenhuma, entao nao mexe nos documentos.
+                            "ajuda_url": erro.get("helpUrl", ""),
+                            "wcag": [
+                                marcador for marcador in erro.get("tags", [])
+                                if marcador.startswith("wcag")
+                            ],
                         })
+                        total_elementos_afetados += 1
 
                 log_motor(
                     f"Limpeza finalizada: {len(violation_data)} regras violadas / "
@@ -313,7 +335,18 @@ async def executar_analise_completa(url: str, ao_progredir=None):
                 else:
                     log_motor("ATENCAO: Banco de dados inativo. O registro sera descartado.")
 
-                log_motor(f"Sucesso! Ciclo encerrado em {tempo_total_segundos:.3f} segundos.")
+                # A captura acontece DEPOIS de tudo acima: o resultado da
+                # analise ja esta calculado e nao e mais influenciado por nada
+                # que a segunda passada faca com a pagina.
+                captura = None
+
+                if ticket_id and settings.captura_ativa:
+                    avisar("capturando_pagina")
+                    captura = await capturar_pagina_marcada(
+                        page, url, violation_data, ticket_id
+                    )
+
+                log_motor(f"Sucesso! Ciclo encerrado em {time.time() - tempo_inicio_total:.3f} segundos.")
 
                 return {
                     "status": "sucesso",
@@ -321,6 +354,7 @@ async def executar_analise_completa(url: str, ao_progredir=None):
                     "titulo": titulo_pagina,
                     "total_erros": len(relatorio_limpo),
                     "erros": relatorio_limpo,
+                    "captura": captura,
                 }
 
             finally:

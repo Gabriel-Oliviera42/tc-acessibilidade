@@ -11,6 +11,10 @@ docs/
 # O "backend/.env.example" (modelo sem segredos) continua versionado de proposito.
 .env
 
+# Capturas de tela das paginas analisadas (geradas em tempo de execucao,
+# apagadas sozinhas depois de algumas horas)
+backend/capturas/
+
 # Cache de ferramentas de teste
 .pytest_cache/
 .coverage

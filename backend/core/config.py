@@ -108,6 +108,11 @@ class Settings:
     max_caracteres_url: int
     max_caracteres_mensagem_chat: int
 
+    # Captura da pagina analisada (Etapa 7)
+    captura_ativa: bool
+    captura_altura_maxima_px: int
+    captura_validade_horas: int
+
 
 settings = Settings(
     environment=_get_env("ENVIRONMENT", "development"),
@@ -163,4 +168,16 @@ settings = Settings(
 
     max_caracteres_url=_get_env_int("MAX_CARACTERES_URL", 2048),
     max_caracteres_mensagem_chat=_get_env_int("MAX_CARACTERES_MENSAGEM_CHAT", 2000),
+
+    # A captura da pagina custa um carregamento a mais por analise. Deixar
+    # ligada por padrao porque o painel visual e o motivo dela existir; desligue
+    # se o servidor estiver apertado.
+    captura_ativa=_get_env_bool("CAPTURA_ATIVA", True),
+
+    # Teto de altura da imagem. Pagina longa gera captura gigante, e quem paga
+    # a conta e a memoria do servidor.
+    captura_altura_maxima_px=_get_env_int("CAPTURA_ALTURA_MAXIMA_PX", 6000),
+
+    # Depois disso o arquivo e apagado. Sem isso o disco enche em silencio.
+    captura_validade_horas=_get_env_int("CAPTURA_VALIDADE_HORAS", 6),
 )

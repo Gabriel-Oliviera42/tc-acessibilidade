@@ -1,7 +1,7 @@
 from celery.result import AsyncResult
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from core.config import settings
@@ -9,6 +9,7 @@ from core.logging_config import get_logger, setup_logging
 from core.rate_limit import LimitadorDeUso, identificar_cliente
 from celery_app import celery_app
 from database import banco_esta_respondendo
+from services.captura_service import caminho_da_captura
 from services.ai_service import gerar_resposta_chat
 from tasks import tarefa_analisar_site
 
@@ -257,6 +258,45 @@ async def solicitar_analise(req: AnaliseRequest, request: Request):
         "mensagem": "Analise recebida e colocada na fila.",
         "ticket_id": tarefa.id,
     }
+
+
+@app.get("/analisar/{ticket_id}/captura")
+def obter_captura(ticket_id: str):
+    """
+    Entrega a foto da pagina analisada.
+
+    A imagem fica FORA do resultado da analise de proposito. Uma captura de
+    pagina longa passa facil de 5 MB, e o resultado da tarefa e guardado no
+    Redis -- mandar a imagem junto encheria a memoria dele.
+
+    Aqui ela e servida como arquivo, e so quando o painel do site e aberto.
+    """
+    try:
+        caminho = caminho_da_captura(ticket_id)
+    except ValueError:
+        return JSONResponse(
+            status_code=400,
+            content={"mensagem": "Identificador de captura invalido."},
+        )
+
+    if not caminho.exists():
+        return JSONResponse(
+            status_code=404,
+            content={
+                "mensagem": (
+                    "A imagem desta analise nao esta mais disponivel. "
+                    "Analise o site novamente para gerar uma nova."
+                )
+            },
+        )
+
+    return FileResponse(
+        caminho,
+        media_type="image/png",
+        # A imagem nunca muda para um mesmo ticket, entao o navegador pode
+        # guardar. Ela e apagada do servidor depois de algumas horas.
+        headers={"Cache-Control": "private, max-age=3600"},
+    )
 
 
 @app.get("/analisar/status/{ticket_id}")
