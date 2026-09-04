@@ -5,6 +5,48 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
 
+  build: {
+    rollupOptions: {
+      output: {
+        // Separa as bibliotecas do codigo do projeto.
+        //
+        // Antes era tudo um arquivo so. Toda vez que qualquer linha do
+        // AcessiLab mudava, o visitante baixava React e todas as bibliotecas de
+        // novo -- mesmo elas nao tendo mudado nada.
+        //
+        // Separadas, as bibliotecas ficam guardadas no navegador entre
+        // versoes, e um deploy so faz baixar de novo a parte que mudou.
+        // Escolhido por funcao, e nao por lista de nomes.
+        //
+        // Com a lista simples ["react", "react-dom"], o React 19 acabava quase
+        // todo no pacote do app: ele entra por caminhos que a lista nao cobre,
+        // como "react/jsx-runtime" e "react-dom/client". O pacote separado
+        // ficava com 3 KB e nao servia para nada.
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined
+
+          // O realce de codigo e o markdown so aparecem quando a IA responde
+          // com um exemplo. Sao a maior parte do peso das bibliotecas.
+          if (
+            id.includes('react-syntax-highlighter') ||
+            id.includes('react-markdown') ||
+            id.includes('refractor') ||
+            id.includes('prismjs')
+          ) {
+            return 'codigo'
+          }
+
+          // React e o que menos muda entre versoes do AcessiLab.
+          if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) {
+            return 'react'
+          }
+
+          return 'bibliotecas'
+        },
+      },
+    },
+  },
+
   server: {
     // Em producao quem liga o site ao backend e o Nginx (ver nginx.conf):
     // ele recebe tudo na porta 8081 e encaminha /analisar e /chat para a API.

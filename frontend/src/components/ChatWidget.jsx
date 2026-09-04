@@ -1,8 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { Bot, Check, Copy, Send, Sparkles, X } from 'lucide-react'
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
+import { PrismLight as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism'
+import markup from 'react-syntax-highlighter/dist/esm/languages/prism/markup'
+import css from 'react-syntax-highlighter/dist/esm/languages/prism/css'
+import javascript from 'react-syntax-highlighter/dist/esm/languages/prism/javascript'
+import jsx from 'react-syntax-highlighter/dist/esm/languages/prism/jsx'
+
+// "PrismLight" em vez de "Prism", registrando so o que a IA realmente devolve.
+//
+// O `Prism` normal empacota TODAS as gramaticas de linguagem que a biblioteca
+// conhece -- mais de 200, de Fortran a Zig -- e o AcessiLab so mostra codigo de
+// pagina web. Eram centenas de KB baixados por cada visitante para nada.
+//
+// Se algum dia a IA passar a responder com outra linguagem, e so registrar
+// mais uma aqui.
+SyntaxHighlighter.registerLanguage('markup', markup)
+SyntaxHighlighter.registerLanguage('html', markup)
+SyntaxHighlighter.registerLanguage('xml', markup)
+SyntaxHighlighter.registerLanguage('css', css)
+SyntaxHighlighter.registerLanguage('javascript', javascript)
+SyntaxHighlighter.registerLanguage('js', javascript)
+SyntaxHighlighter.registerLanguage('jsx', jsx)
 
 const CodeBlock = ({ inline, className, children, ...props }) => {
   const [copiado, setCopiado] = useState(false)
@@ -27,10 +47,22 @@ const CodeBlock = ({ inline, className, children, ...props }) => {
           {copiado ? 'Copiado' : 'Copiar'}
         </button>
 
+        {/*
+          tabIndex={0} pelo mesmo motivo do bloco de codigo do relatorio: este
+          quadro rola na horizontal quando a linha e longa, e sem ser focavel
+          quem navega por teclado nao alcanca o resto do codigo.
+
+          Este passou despercebido na Etapa 6 porque a auditoria abria o chat
+          sem chave de IA -- nunca havia codigo dentro para rolar. A auditoria
+          agora finge uma resposta com codigo, justamente para nao repetir isso.
+        */}
         <SyntaxHighlighter
           style={vscDarkPlus}
           language={match[1]}
           PreTag="div"
+          tabIndex={0}
+          role="group"
+          aria-label={`Exemplo de codigo em ${match[1]}`}
           customStyle={{ margin: 0, padding: '1.5rem 1rem 1rem 1rem', fontSize: '0.85rem' }}
           {...props}
         >

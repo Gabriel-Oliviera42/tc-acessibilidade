@@ -46,6 +46,34 @@ CORES = {
 RESET = "\033[0m"
 
 
+# Resposta de IA fingida, com bloco de codigo, para auditar o quadro de codigo
+# do chat sem depender de chave nem gastar cota.
+RESPOSTA_COM_CODIGO = {
+    "resposta": {
+        "status": "sucesso",
+        "modelo_utilizado": "auditoria",
+        # Montado por juncao de linhas, e nao com sequencias de escape:
+        # fica mais facil de ler e de editar depois.
+        "dados": chr(10).join([
+            "### Diagnostico",
+            "A imagem nao tem texto alternativo.",
+            "",
+            "### Como Corrigir",
+            "Adicione o atributo `alt`.",
+            "",
+            "**Codigo Corrigido:**",
+            "```html",
+            '<img src="logo.png" alt="Logotipo da empresa, um circulo azul">',
+            "```",
+        ]),
+    }
+}
+
+
+async def responder_com_codigo(rota):
+    await rota.fulfill(json=RESPOSTA_COM_CODIGO)
+
+
 def relatar(nome_da_tela: str, resposta) -> int:
     """Imprime o resultado de uma tela. Devolve quantas violacoes achou."""
     violacoes = resposta.get("violations", [])
@@ -306,12 +334,27 @@ async def auditar(endereco: str, tema: str = "claro") -> int:
             except Exception as erro:
                 print(f"  [aviso] Nao consegui abrir o painel do site: {erro}")
 
-            # 5. Chat aberto
+            # 5. Chat aberto, COM uma resposta que tem bloco de codigo.
+            #
+            # Abrir o chat vazio nao basta: sem chave de IA configurada, nunca
+            # havia codigo dentro, e o quadro de codigo do chat passou
+            # despercebido na Etapa 6 -- ele tinha o mesmo defeito de rolagem
+            # sem acesso por teclado que ja tinha sido corrigido no relatorio.
+            #
+            # Aqui a resposta da IA e fingida interceptando o pedido, sem
+            # depender de chave nem gastar cota. O que se audita e a interface.
             try:
+                await pagina.route("**/chat", responder_com_codigo)
+
                 await pagina.click('button[aria-label*="assistente" i]')
-                await pagina.wait_for_timeout(800)
+                await pagina.wait_for_timeout(600)
+                await pagina.fill('input[aria-label*="pergunta" i]', "exemplo")
+                await pagina.keyboard.press("Enter")
+                await pagina.wait_for_timeout(2500)
+
+                blocos = await pagina.locator('[role="log"] pre, [role="log"] div[tabindex]').count()
                 total_de_violacoes += relatar(
-                    "chat aberto",
+                    f"chat aberto (resposta com {blocos} bloco(s) de codigo)",
                     (await axe.run(pagina)).response,
                 )
             except Exception as erro:
