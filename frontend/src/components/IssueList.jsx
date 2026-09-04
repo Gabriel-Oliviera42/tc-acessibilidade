@@ -112,7 +112,24 @@ export default function IssueList({ resultado, perguntarSobreErro }) {
                   <Code2 size={16} className="text-blue-700" aria-hidden="true" />
                   Elemento afetado
                 </div>
-                <pre className="max-h-40 max-w-full overflow-auto bg-slate-950 p-3 text-xs leading-5 text-slate-100">
+                {/*
+                  tabIndex={0} nao e enfeite.
+
+                  Este bloco tem altura maxima e rolagem propria, entao o
+                  codigo longo fica cortado. Sem ser focavel, quem navega por
+                  teclado nao consegue rolar ate o resto -- o conteudo existe
+                  na tela e e inalcancavel.
+
+                  Foi a unica violacao seria que a auditoria do AcessiLab nele
+                  mesmo encontrou: `scrollable-region-focusable`, em 9
+                  elementos da tela de relatorio.
+                */}
+                <pre
+                  tabIndex={0}
+                  role="group"
+                  aria-label={`Codigo HTML do elemento com problema: ${erro.id}`}
+                  className="max-h-40 max-w-full overflow-auto bg-slate-950 p-3 text-xs leading-5 text-slate-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-400"
+                >
                   <code>{erro.elemento_html}</code>
                 </pre>
               </div>

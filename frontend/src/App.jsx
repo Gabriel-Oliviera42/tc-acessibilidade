@@ -9,10 +9,6 @@ import ProjectFooter from './components/ProjectFooter'
 import UrlAnalyzerForm from './components/UrlAnalyzerForm'
 import { Camera, CheckCircle2, ListChecks, WandSparkles } from 'lucide-react'
 
-// O backend responde com uma mensagem pronta para o usuario em varios casos:
-// limite de uso (429), fila fora do ar (503) e erro de validacao (422).
-// Sem isto, todos eles virariam "Erro ao conectar com o servidor" na tela,
-// escondendo justamente a explicacao que ajudaria a pessoa.
 // Quanto tempo, no maximo, vale a pena continuar perguntando "ja acabou?".
 //
 // O limite do servidor para uma tarefa e de 150 segundos. O teto abaixo da
@@ -54,6 +50,10 @@ function foiCancelado(error) {
   )
 }
 
+// O backend responde com uma mensagem pronta para o usuario em varios casos:
+// limite de uso (429), fila fora do ar (503) e erro de validacao (422).
+// Sem isto, todos eles virariam "Erro ao conectar com o servidor" na tela,
+// escondendo justamente a explicacao que ajudaria a pessoa.
 function mensagemDeErro(error, padrao) {
   const dados = error?.response?.data
 
@@ -76,6 +76,7 @@ function App() {
   const [erroBackend, setErroBackend] = useState(null)
   const [statusAnalise, setStatusAnalise] = useState('')
   const [avisoInterface, setAvisoInterface] = useState('')
+  const [erroDeCampo, setErroDeCampo] = useState('')
 
   const [chatAberto, setChatAberto] = useState(false)
   const [mensagens, setMensagens] = useState([
@@ -124,7 +125,17 @@ function App() {
   }
 
   const analisarSite = async () => {
-    if (!url) return alert('Por favor, digite uma URL primeiro!')
+    // Antes aqui havia um alert() do navegador. Ele interrompe a pessoa, nao
+    // aponta para o campo com problema e some sem deixar rastro -- justamente
+    // o oposto do que uma ferramenta de acessibilidade deveria fazer.
+    if (!url.trim()) {
+      setErroDeCampo('Digite o endereco de um site para analisar.')
+      document.getElementById('url-analise')?.focus()
+      document.getElementById('url-analise-compacta')?.focus()
+      return
+    }
+
+    setErroDeCampo('')
 
     let urlTratada = url.trim()
     if (!urlTratada.startsWith('http://') && !urlTratada.startsWith('https://')) {
@@ -268,6 +279,21 @@ function App() {
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 font-sans text-slate-950">
+      {/*
+        Link para pular direto ao conteudo.
+
+        Quem navega por teclado precisa atravessar o cabecalho inteiro em toda
+        pagina antes de chegar no campo de URL. Este link e o primeiro elemento
+        focavel da pagina: fica invisivel ate receber foco, e entao aparece.
+        E uma das primeiras coisas que um avaliador de acessibilidade procura.
+      */}
+      <a
+        href="#conteudo-principal"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-blue-700 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:outline-none focus:ring-4 focus:ring-blue-200"
+      >
+        Pular para o conteudo
+      </a>
+
       <AppHeader onSoon={mostrarRecursoFuturo} />
 
       {avisoInterface && (
@@ -278,7 +304,7 @@ function App() {
 
       {telaInicial ? (
         <>
-          <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-10 sm:px-6">
+          <main id="conteudo-principal" tabIndex={-1} className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-10 sm:px-6">
             <section className="mx-auto w-full max-w-4xl text-center">
               <h1 className="mx-auto max-w-3xl text-4xl font-semibold tracking-normal text-slate-950 sm:text-5xl">
                 Teste a acessibilidade do seu site
@@ -294,6 +320,8 @@ function App() {
                   setUrl={setUrl}
                   analisarSite={analisarSite}
                   carregando={carregando}
+                  erroDeCampo={erroDeCampo}
+                  limparErroDeCampo={() => setErroDeCampo('')}
                 />
               </div>
 
@@ -321,7 +349,7 @@ function App() {
         </>
       ) : (
         <>
-          <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+          <main id="conteudo-principal" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
             <section className="mb-5 rounded-lg border border-slate-200 bg-white p-4">
               <UrlAnalyzerForm
                 url={url}
@@ -329,6 +357,8 @@ function App() {
                 analisarSite={analisarSite}
                 carregando={carregando}
                 compact
+                erroDeCampo={erroDeCampo}
+                limparErroDeCampo={() => setErroDeCampo('')}
               />
             </section>
 

@@ -1,6 +1,6 @@
 # Arquitetura do Chat IA — PROPOSTA, ainda NAO implementada
 
-> **Status (2026-09-01):** este documento descreve uma refatoracao **planejada** do chat, nao o
+> **Status (2026-09-02):** este documento descreve uma refatoracao **planejada** do chat, nao o
 > codigo atual. Nenhum dos arquivos citados abaixo existe hoje — `components/chat/ChatWidget.jsx`,
 > `ChatPanel.jsx`, `ChatHeader.jsx`, `ChatMessageList.jsx`, `ChatMessage.jsx`, `ChatComposer.jsx`,
 > `hooks/useChat.js` e `services/chatService.js` nunca foram criados. As bibliotecas Motion,

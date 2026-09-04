@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { Bot, Check, Copy, Send, Sparkles, X } from 'lucide-react'
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
@@ -57,17 +57,66 @@ export default function ChatWidget({
   chatCarregando,
   chatFimRef,
 }) {
+  const campoRef = useRef(null)
+  const botaoAbrirRef = useRef(null)
+  const jaMontou = useRef(false)
+
+  // Ao abrir o chat, o foco continuava no botao flutuante: quem navega por
+  // teclado abria o painel e nao ia para lugar nenhum. Ao fechar, o foco
+  // voltava para o inicio da pagina, obrigando a percorrer tudo de novo.
+  //
+  // O `jaMontou` importa: sem ele, este efeito roda tambem na primeira
+  // renderizacao (quando o chat ja nasce fechado) e a pagina abriria com o
+  // foco no botao flutuante, no canto da tela, em vez de no comeco. Trocaria
+  // um problema de acessibilidade por outro.
+  useEffect(() => {
+    if (!jaMontou.current) {
+      jaMontou.current = true
+      return
+    }
+
+    if (chatAberto) {
+      campoRef.current?.focus()
+    } else {
+      botaoAbrirRef.current?.focus({ preventScroll: true })
+    }
+  }, [chatAberto])
+
+  // Esc fecha o painel, que e o comportamento esperado de qualquer janela
+  // sobreposta e o unico caminho de saida para quem nao usa mouse.
+  useEffect(() => {
+    if (!chatAberto) return
+
+    const aoTeclar = (evento) => {
+      if (evento.key === 'Escape') setChatAberto(false)
+    }
+
+    window.addEventListener('keydown', aoTeclar)
+    return () => window.removeEventListener('keydown', aoTeclar)
+  }, [chatAberto, setChatAberto])
+
   return (
     <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end font-sans">
       {chatAberto && (
-        <div className="mb-4 flex h-[540px] w-[min(calc(100vw-2rem),400px)] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
+        <div
+          role="dialog"
+          aria-label="Assistente de acessibilidade"
+          className="mb-4 flex h-[540px] w-[min(calc(100vw-2rem),400px)] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl"
+        >
           <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
             <div className="flex items-center gap-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-700 text-white">
                 <Bot size={18} aria-hidden="true" />
               </div>
               <div>
-                <h3 className="text-sm font-semibold leading-tight text-slate-950">Assistente IA</h3>
+                {/*
+                  h2, e nao h3: a pagina tem um h1 (o titulo principal) e nada
+                  entre ele e este cabecalho. Pular de h1 para h3 quebra a
+                  regra `heading-order` do proprio AxeCore -- foi a unica
+                  violacao que a auditoria do AcessiLab nele mesmo encontrou.
+                  O tamanho visual continua igual; o que muda e a estrutura.
+                */}
+                <h2 className="text-sm font-semibold leading-tight text-slate-950">Assistente IA</h2>
                 <p className="text-xs text-slate-500">Ajuda para entender e corrigir erros</p>
               </div>
             </div>
@@ -81,7 +130,20 @@ export default function ChatWidget({
             </button>
           </div>
 
-          <div className="flex flex-1 flex-col gap-3 overflow-y-auto bg-slate-50 p-4">
+          {/*
+            role="log" + aria-live: sem isto, a resposta da IA aparecia na tela
+            sem ser anunciada. Quem usa leitor de tela mandava a pergunta e
+            ficava no silencio, sem saber se algo aconteceu.
+            "polite" (e nao "assertive") porque a resposta pode ser longa e nao
+            deve interromper o que a pessoa estiver ouvindo.
+          */}
+          <div
+            role="log"
+            aria-live="polite"
+            aria-atomic="false"
+            aria-label="Conversa com o assistente"
+            className="flex flex-1 flex-col gap-3 overflow-y-auto bg-slate-50 p-4"
+          >
             {mensagens.map((msg, index) => (
               <div
                 key={index}
@@ -105,9 +167,11 @@ export default function ChatWidget({
 
             {chatCarregando && (
               <div className="flex h-10 w-16 items-center gap-1.5 self-start rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
-                <span className="h-2 w-2 animate-bounce rounded-full bg-blue-700"></span>
-                <span className="h-2 w-2 animate-bounce rounded-full bg-blue-700 delay-100"></span>
-                <span className="h-2 w-2 animate-bounce rounded-full bg-blue-700 delay-200"></span>
+                {/* As bolinhas nao dizem nada a quem nao ve a tela. */}
+                <span className="sr-only">Escrevendo a resposta...</span>
+                <span className="h-2 w-2 animate-bounce rounded-full bg-blue-700" aria-hidden="true"></span>
+                <span className="h-2 w-2 animate-bounce rounded-full bg-blue-700 delay-100" aria-hidden="true"></span>
+                <span className="h-2 w-2 animate-bounce rounded-full bg-blue-700 delay-200" aria-hidden="true"></span>
               </div>
             )}
 
@@ -117,7 +181,9 @@ export default function ChatWidget({
           <div className="border-t border-slate-200 bg-white p-3">
             <div className="flex overflow-hidden rounded-lg border border-slate-300 bg-white focus-within:border-blue-600 focus-within:ring-4 focus-within:ring-blue-100">
               <input
+                ref={campoRef}
                 type="text"
+                aria-label="Sua pergunta para o assistente"
                 value={inputChat}
                 onChange={(event) => setInputChat(event.target.value)}
                 onKeyDown={(event) => {
@@ -141,7 +207,9 @@ export default function ChatWidget({
       )}
 
       <button
+        ref={botaoAbrirRef}
         type="button"
+        aria-expanded={chatAberto}
         onClick={() => setChatAberto(!chatAberto)}
         className={`flex h-14 w-14 items-center justify-center rounded-full border shadow-xl transition ${
           chatAberto

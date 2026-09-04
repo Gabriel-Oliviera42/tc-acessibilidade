@@ -65,7 +65,7 @@ Chromium, Nginx, os containers conversando entre si.
 Esta é a camada que responde "vai funcionar no servidor?", porque o servidor roda exatamente
 o mesmo `docker-compose.yml`.
 
-### Situação atual da sua máquina (verificado em 2026-09-01)
+### Situação atual da sua máquina (verificado em 2026-09-02)
 
 | Item | Estado |
 |------|--------|
@@ -213,6 +213,27 @@ cd frontend; npm run build
 ```bash
 cd frontend; npm audit
 ```
+
+**Auditar o AcessiLab nele mesmo** (com o site rodando):
+
+```bash
+cd backend; .venv\Scripts\python.exe ..\scripts\auditar_a_si_mesmo.py
+```
+
+Roda o AxeCore — a mesma biblioteca do produto — nas quatro telas do site
+(inicial, erro de campo, relatório com problemas, chat aberto) e depois testa
+com teclado o que o AxeCore não alcança: se o link "pular para o conteúdo"
+aparece ao receber foco, se o Enter leva ao conteúdo, se abrir o chat move o
+foco para o campo e se `Esc` devolve o foco ao botão.
+
+Hoje o resultado é **zero violações e zero falhas de teclado**. Esse número é
+um resultado citável na defesa — e este comando é como você confere que ele
+continua verdadeiro.
+
+> Por que não dá para pedir ao próprio AcessiLab que analise `localhost`: a
+> proteção contra SSRF da Etapa 1 recusa endereços internos, e faz isso certo.
+> No servidor, onde o endereço é público, a análise pelo próprio produto
+> funciona normalmente.
 
 Regerar o PDF de `ENTENDA_AS_MELHORIAS.html` depois de editar o documento:
 

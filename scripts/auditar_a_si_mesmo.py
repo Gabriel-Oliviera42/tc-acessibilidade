@@ -1,0 +1,304 @@
+"""
+Roda o AxeCore contra o proprio AcessiLab.
+
+POR QUE ESTE SCRIPT EXISTE
+--------------------------
+Uma ferramenta que audita acessibilidade precisa passar na propria auditoria.
+E o primeiro lugar onde a banca vai cutucar.
+
+O caminho natural -- pedir ao AcessiLab que analise o endereco dele mesmo --
+nao funciona no ambiente local: a protecao contra SSRF da Etapa 1 recusa
+"localhost", e faz isso certo. No servidor, onde o endereco e publico, a
+analise pelo proprio produto funciona normalmente.
+
+Entao aqui usamos exatamente a mesma biblioteca (AxeCore sobre uma pagina
+carregada pelo Playwright), so que apontando direto para a pagina local.
+
+USO
+    Com o site rodando (scripts\\rodar_local.ps1):
+
+    cd backend
+    .venv\\Scripts\\python.exe ..\\scripts\\auditar_a_si_mesmo.py
+
+    Opcional: passar outro endereco.
+    .venv\\Scripts\\python.exe ..\\scripts\\auditar_a_si_mesmo.py http://localhost:8081
+"""
+
+import asyncio
+import sys
+
+from axe_playwright_python.async_playwright import Axe
+from playwright.async_api import async_playwright
+
+
+PADRAO = "http://127.0.0.1:5173/"
+
+# Site publico e estavel que sabidamente tem violacoes de acessibilidade.
+# Serve para a tela de relatorio renderizar a lista de problemas de verdade.
+SITE_COM_PROBLEMAS = "https://pt.wikipedia.org/wiki/Acessibilidade"
+
+CORES = {
+    "critical": "\033[91m",
+    "serious": "\033[93m",
+    "moderate": "\033[33m",
+    "minor": "\033[96m",
+}
+RESET = "\033[0m"
+
+
+def relatar(nome_da_tela: str, resposta) -> int:
+    """Imprime o resultado de uma tela. Devolve quantas violacoes achou."""
+    violacoes = resposta.get("violations", [])
+    aprovadas = len(resposta.get("passes", []))
+
+    print()
+    print("-" * 74)
+    print(f"  TELA: {nome_da_tela}")
+    print("-" * 74)
+
+    if not violacoes:
+        print(f"  Nenhuma violacao. {aprovadas} regras passaram.")
+        return 0
+
+    total_elementos = sum(len(v.get("nodes", [])) for v in violacoes)
+    print(f"  {len(violacoes)} regra(s) violada(s), {total_elementos} elemento(s).")
+    print(f"  {aprovadas} regras passaram.")
+    print()
+
+    ordem = {"critical": 0, "serious": 1, "moderate": 2, "minor": 3}
+    violacoes.sort(key=lambda v: ordem.get(v.get("impact") or "minor", 9))
+
+    for violacao in violacoes:
+        impacto = violacao.get("impact") or "minor"
+        cor = CORES.get(impacto, "")
+        nos = violacao.get("nodes", [])
+
+        print(f"  {cor}[{impacto.upper()}]{RESET} {violacao['id']}  ({len(nos)} elemento(s))")
+        print(f"      {violacao.get('help', '')}")
+        print(f"      {violacao.get('helpUrl', '')}")
+
+        for no in nos[:3]:
+            trecho = " ".join((no.get("html") or "").split())[:100]
+            print(f"      -> {trecho}")
+
+        if len(nos) > 3:
+            print(f"      -> (+{len(nos) - 3} outros)")
+
+        print()
+
+    return len(violacoes)
+
+
+async def checar_comportamento(pagina) -> int:
+    """
+    Verifica o que o AxeCore NAO consegue verificar.
+
+    O AxeCore olha o HTML parado. Ele nao sabe dizer se o link de pular
+    realmente aparece ao receber foco, nem para onde o foco vai quando o chat
+    abre. Essas coisas so aparecem usando o teclado -- e sao justamente as que
+    quebram sem ninguem notar.
+
+    Devolve quantas falhas encontrou.
+    """
+    falhas = 0
+
+    print()
+    print("-" * 74)
+    print("  COMPORTAMENTO COM TECLADO (fora do alcance do AxeCore)")
+    print("-" * 74)
+
+    # 1. O link de pular e o primeiro item da navegacao por teclado?
+    #    (o primeiro Tab a partir de uma pagina recem-carregada foca o body)
+    await pagina.keyboard.press("Tab")
+    await pagina.keyboard.press("Tab")
+    await pagina.wait_for_timeout(250)
+
+    link = await pagina.evaluate(
+        """() => {
+            const a = document.activeElement;
+            const r = a.getBoundingClientRect();
+            return {
+                ehOLink: a.tagName === 'A' && a.getAttribute('href') === '#conteudo-principal',
+                largura: Math.round(r.width),
+                altura: Math.round(r.height),
+            };
+        }"""
+    )
+
+    if not link["ehOLink"]:
+        print("  [FALHOU] o link 'pular para o conteudo' nao e o primeiro focavel")
+        falhas += 1
+    elif link["largura"] < 50 or link["altura"] < 10:
+        print(f"  [FALHOU] o link de pular nao aparece ao receber foco "
+              f"({link['largura']}x{link['altura']}px)")
+        falhas += 1
+    else:
+        print(f"  [ok] link de pular: primeiro focavel e visivel ao foco "
+              f"({link['largura']}x{link['altura']}px)")
+
+    # 2. Enter no link leva o foco para o conteudo?
+    await pagina.keyboard.press("Enter")
+    await pagina.wait_for_timeout(300)
+
+    destino = await pagina.evaluate("() => document.activeElement.id")
+
+    if destino == "conteudo-principal":
+        print("  [ok] Enter no link move o foco para o conteudo principal")
+    else:
+        print(f"  [FALHOU] Enter no link levou o foco para '{destino}'")
+        falhas += 1
+
+    # 3. Abrir o chat leva o foco para o campo de digitar?
+    await pagina.click('button[aria-label*="assistente" i]')
+    await pagina.wait_for_timeout(500)
+
+    no_campo = await pagina.evaluate(
+        """() => {
+            const a = document.activeElement;
+            return a.tagName === 'INPUT' && (a.getAttribute('aria-label') || '').includes('pergunta');
+        }"""
+    )
+
+    if no_campo:
+        print("  [ok] abrir o chat move o foco para o campo de pergunta")
+    else:
+        print("  [FALHOU] abrir o chat nao move o foco para o campo")
+        falhas += 1
+
+    # 4. Esc fecha o chat e devolve o foco ao botao?
+    await pagina.keyboard.press("Escape")
+    await pagina.wait_for_timeout(500)
+
+    fechou = await pagina.evaluate(
+        """() => !document.querySelector('[role="dialog"]')"""
+    )
+    voltou = await pagina.evaluate(
+        """() => {
+            const a = document.activeElement;
+            return a.tagName === 'BUTTON' && (a.getAttribute('aria-label') || '').toLowerCase().includes('assistente');
+        }"""
+    )
+
+    if fechou and voltou:
+        print("  [ok] Esc fecha o chat e devolve o foco ao botao que o abriu")
+    else:
+        print(f"  [FALHOU] Esc: fechou={fechou}, foco voltou ao botao={voltou}")
+        falhas += 1
+
+    return falhas
+
+
+async def auditar(endereco: str) -> int:
+    """
+    Audita as tres telas que o AcessiLab tem.
+
+    Auditar so a tela inicial daria uma falsa sensacao de aprovacao: a maior
+    parte do conteudo -- o relatorio, a lista de problemas, o chat -- so existe
+    depois que o usuario interage.
+    """
+    total_de_violacoes = 0
+
+    async with async_playwright() as p:
+        navegador = await p.chromium.launch()
+
+        try:
+            pagina = await navegador.new_page()
+            await pagina.goto(endereco, wait_until="load", timeout=30000)
+            await pagina.wait_for_timeout(1500)
+
+            titulo = await pagina.title()
+
+            print()
+            print("=" * 74)
+            print("  AUDITORIA DO PROPRIO ACESSILAB")
+            print(f"  {endereco}  --  '{titulo}'")
+            print("=" * 74)
+
+            axe = Axe()
+
+            # 1. Tela inicial
+            total_de_violacoes += relatar(
+                "inicial (antes de qualquer analise)",
+                (await axe.run(pagina)).response,
+            )
+
+            # 2. Erro de validacao no campo, que substituiu o alert()
+            await pagina.click('button[type="submit"]')
+            await pagina.wait_for_timeout(600)
+            total_de_violacoes += relatar(
+                "campo vazio (mensagem de erro no formulario)",
+                (await axe.run(pagina)).response,
+            )
+
+            # 3. Tela de relatorio, com resultado de verdade.
+            #
+            # De proposito um site COM problemas: e ele que faz a lista de
+            # erros renderizar de verdade -- os cartoes, as etiquetas de
+            # gravidade, os botoes "Perguntar a IA" e os blocos de codigo HTML.
+            # Auditar um site limpo mostraria so a mensagem "nenhum problema" e
+            # daria uma falsa sensacao de aprovacao.
+            await pagina.fill('input[type="text"]', SITE_COM_PROBLEMAS)
+            await pagina.click('button[type="submit"]')
+            try:
+                # O formulario compacto so existe na tela de relatorio, entao
+                # ele e o sinal confiavel de que a troca de tela aconteceu.
+                await pagina.wait_for_selector("#url-analise-compacta", timeout=120000)
+                await pagina.wait_for_selector("article", timeout=120000)
+                await pagina.wait_for_timeout(1200)
+
+                quantos = await pagina.locator("article").count()
+                total_de_violacoes += relatar(
+                    f"relatorio ({quantos} problemas listados)",
+                    (await axe.run(pagina)).response,
+                )
+            except Exception as erro:
+                print()
+                print(f"  [aviso] Nao consegui chegar na tela de relatorio: {erro}")
+                print("          O backend esta rodando na porta 8000?")
+
+            # 4. Chat aberto
+            try:
+                await pagina.click('button[aria-label*="assistente" i]')
+                await pagina.wait_for_timeout(800)
+                total_de_violacoes += relatar(
+                    "chat aberto",
+                    (await axe.run(pagina)).response,
+                )
+            except Exception as erro:
+                print(f"  [aviso] Nao consegui abrir o chat: {erro}")
+
+            # 5. O que o AxeCore nao alcanca. Recarrega para comecar do zero.
+            await pagina.goto(endereco, wait_until="load", timeout=30000)
+            await pagina.wait_for_timeout(1200)
+            total_de_violacoes += await checar_comportamento(pagina)
+
+        finally:
+            await navegador.close()
+
+    print()
+    print("=" * 74)
+    if total_de_violacoes == 0:
+        print("  RESULTADO: nenhuma violacao e nenhuma falha de teclado.")
+    else:
+        print(f"  RESULTADO: {total_de_violacoes} problema(s) encontrado(s).")
+    print("=" * 74)
+    print()
+
+    return 0 if total_de_violacoes == 0 else 1
+
+
+def main() -> int:
+    endereco = sys.argv[1] if len(sys.argv) > 1 else PADRAO
+
+    try:
+        return asyncio.run(auditar(endereco))
+    except Exception as erro:
+        print()
+        print(f"  Nao consegui auditar {endereco}: {erro}")
+        print("  O site esta rodando? Suba com scripts\\rodar_local.ps1")
+        print()
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

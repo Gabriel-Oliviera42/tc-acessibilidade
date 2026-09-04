@@ -1,4 +1,4 @@
-import { Search } from 'lucide-react'
+import { AlertCircle, Search } from 'lucide-react'
 
 export default function UrlAnalyzerForm({
   url,
@@ -6,34 +6,68 @@ export default function UrlAnalyzerForm({
   analisarSite,
   carregando,
   compact = false,
+  erroDeCampo = '',
+  limparErroDeCampo,
 }) {
+  const idCampo = compact ? 'url-analise-compacta' : 'url-analise'
+  const idErro = `${idCampo}-erro`
+  const temErro = Boolean(erroDeCampo)
+
   return (
-    <form
-      className={compact ? 'flex w-full flex-col gap-3 sm:flex-row' : 'mx-auto flex w-full max-w-3xl flex-col gap-3 sm:flex-row'}
-      onSubmit={(event) => {
-        event.preventDefault()
-        analisarSite()
-      }}
-    >
-      <label className="sr-only" htmlFor={compact ? 'url-analise-compacta' : 'url-analise'}>
-        URL do site
-      </label>
-      <input
-        id={compact ? 'url-analise-compacta' : 'url-analise'}
-        type="text"
-        value={url}
-        onChange={(event) => setUrl(event.target.value)}
-        placeholder="https://exemplo.com"
-        className="min-h-12 flex-1 rounded-lg border border-slate-300 bg-white px-4 text-base text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
-      />
-      <button
-        type="submit"
-        disabled={carregando}
-        className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 text-base font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-blue-300"
+    <div className={compact ? 'w-full' : 'mx-auto w-full max-w-3xl'}>
+      <form
+        className="flex w-full flex-col gap-3 sm:flex-row"
+        onSubmit={(event) => {
+          event.preventDefault()
+          analisarSite()
+        }}
+        noValidate
       >
-        <Search size={18} aria-hidden="true" />
-        {carregando ? 'Analisando...' : 'Analisar'}
-      </button>
-    </form>
+        <label className="sr-only" htmlFor={idCampo}>
+          URL do site
+        </label>
+        <input
+          id={idCampo}
+          type="text"
+          value={url}
+          onChange={(event) => {
+            setUrl(event.target.value)
+            if (temErro) limparErroDeCampo?.()
+          }}
+          placeholder="https://exemplo.com"
+          // Sem estes dois, quem usa leitor de tela ouve o campo sem saber que
+          // ele esta com problema nem qual e o problema. O `alert()` que havia
+          // aqui antes tambem nao resolvia: ele nem sequer aponta para o campo.
+          aria-invalid={temErro}
+          aria-describedby={temErro ? idErro : undefined}
+          className={`min-h-12 flex-1 rounded-lg border bg-white px-4 text-base text-slate-950 outline-none transition placeholder:text-slate-400 focus:ring-4 ${
+            temErro
+              ? 'border-red-500 focus:border-red-600 focus:ring-red-100'
+              : 'border-slate-300 focus:border-blue-600 focus:ring-blue-100'
+          }`}
+        />
+        <button
+          type="submit"
+          disabled={carregando}
+          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 text-base font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-blue-300"
+        >
+          <Search size={18} aria-hidden="true" />
+          {carregando ? 'Analisando...' : 'Analisar'}
+        </button>
+      </form>
+
+      {temErro && (
+        <p
+          id={idErro}
+          // "assertive" porque e resposta direta a uma acao do usuario: ele
+          // acabou de clicar e precisa saber agora por que nada aconteceu.
+          aria-live="assertive"
+          className="mt-2 flex items-center gap-1.5 text-left text-sm font-medium text-red-700"
+        >
+          <AlertCircle size={15} aria-hidden="true" />
+          {erroDeCampo}
+        </p>
+      )}
+    </div>
   )
 }
