@@ -201,5 +201,6 @@ Write-Host "    http://192.168.0.1           rede interna, deve ser recusado"
 Write-Host "    https://naoexiste-123.com    site inexistente, mensagem clara"
 Write-Host "    analisar 11 vezes seguidas   deve barrar na 11a, com aviso"
 Write-Host ""
-Write-Host "  Para parar: feche as duas janelas que abriram." -ForegroundColor DarkGray
+Write-Host "  Para parar: feche as duas janelas, ou rode" -ForegroundColor DarkGray
+Write-Host "    powershell -ExecutionPolicy Bypass -File scripts\parar_local.ps1" -ForegroundColor DarkGray
 Write-Host ""
