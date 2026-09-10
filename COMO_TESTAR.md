@@ -80,6 +80,14 @@ Em execuções seguidas, quando nada de dependência mudou, dá para pular a par
 powershell -ExecutionPolicy Bypass -File scripts\verificar.ps1 -PularInstalacao
 ```
 
+> **Se o site estiver rodando, use `-PularInstalacao`.** O passo de dependências
+> roda `npm ci`, que apaga a pasta `node_modules` antes de reinstalar — e o
+> Windows não deixa apagar arquivo em uso. Com o `rodar_local.ps1` aberto, o
+> `npm ci` morre no meio, com a pasta já meio apagada, e os passos seguintes
+> falham dizendo que `vite` não existe. O script confere a porta 5173 e avisa
+> antes de chegar nesse estado, mas o mais simples é fechar a janela do site ou
+> passar `-PularInstalacao`.
+
 **O que esta camada pega:** teste quebrado, import errado, erro de sintaxe, lint, build
 quebrado, e qualquer mudança acidental nos valores congelados (timeout de 45s, recursos
 bloqueados) ou no contrato entre backend e frontend.
@@ -249,7 +257,7 @@ inteiro, e o `auditar_a_si_mesmo.py` também roda contra ele.
 > `Dockerfile.prod`, o `nginx.prod.conf` e o `docker-compose.prod.yml` nunca
 > foram executados, porque não há Docker nesta máquina. O que foi verificado é
 > o conteúdo que eles servem: o `vite build` gera 3 arquivos, sem código-fonte
-> legível, e o site montado passa nas cinco telas da auditoria com zero
+> legível, e o site montado passa nas telas da auditoria com zero
 > violações. Trate o primeiro `up` de produção como um teste, e faça longe da
 > data da apresentação.
 
@@ -283,9 +291,10 @@ cd frontend; npm audit
 cd backend; .venv\Scripts\python.exe ..\scripts\auditar_a_si_mesmo.py
 ```
 
-Roda o AxeCore — a mesma biblioteca do produto — nas **cinco telas** do site
-(inicial, erro de campo, relatório com problemas, painel do site aberto, chat
-aberto), **nos dois temas** (claro e escuro), e depois testa com teclado o que
+Roda o AxeCore — a mesma biblioteca do produto — nas **seis telas** do site
+(inicial, erro de campo, relatório com problemas, painel do site aberto, painel
+com um problema destacado, chat aberto), **nos dois temas** (claro e escuro), e
+depois testa com teclado o que
 o AxeCore não alcança: se o link "pular para o conteúdo" aparece ao receber
 foco, se o Enter leva ao conteúdo, se abrir o chat move o foco para o campo e
 se `Esc` devolve o foco ao botão.

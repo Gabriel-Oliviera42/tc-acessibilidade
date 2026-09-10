@@ -344,6 +344,57 @@ verdade — envolve worker, Playwright e tráfego de imagem entre containers.
 
 ---
 
+### 7.6 Redesenho do painel, a pedido do dono do projeto
+
+A primeira versão do painel do site foi rejeitada: *"da forma que fez não ficou
+muito bom"*. O pedido foi específico — o relatório à esquerda, o site à direita,
+os dois **dividindo o espaço**, com uma barra que se puxa para o lado, um
+tamanho mínimo de cada lado, e o destaque dos problemas feito **"com mais
+carinho"**.
+
+**A divisória.** Uma barra arrastável entre os dois lados, com o mouse e com as
+setas do teclado (`Home` e `End` fecham um lado inteiro). Cada lado segura em
+300px; continuar puxando abaixo de 150px fecha aquele lado, e a barra fica
+vermelha antes de soltar, para ninguém fechar sem querer. Um lado fechado volta
+pela aba que aparece na borda. A divisão escolhida é lembrada entre visitas.
+
+**A divisória é o zoom.** A foto sempre ocupa a largura disponível, então mover
+a barra muda o tamanho dela — fechar o relatório dá a tela inteira ao site e a
+foto chega ao tamanho real sozinha. Por isso não há botões de zoom: seriam um
+segundo jeito de fazer a mesma coisa. Decisão confirmada pelo dono do projeto
+(*"não vai precisar de botões como você falou"*).
+
+**Começa com o relatório inteiro.** A captura da página pesa. Abrindo com o
+painel do site fechado, ela termina de baixar enquanto a pessoa lê a lista — e
+quando ela abre, já está pronta. O conteúdo do lado fechado continua no
+documento, com largura zero, justamente para isso; `inert` o tira da navegação
+por teclado enquanto está invisível.
+
+**As marcações, refeitas.** A versão anterior desenhava os 33 contornos ao mesmo
+tempo e eles sumiam no meio das cores do próprio site. Agora:
+
+- cada problema tem uma **etiqueta numerada**, na cor da gravidade, e o número é
+  o mesmo do item na lista (a ordenação subiu para o `App.jsx` justamente para
+  os dois nunca discordarem);
+- a etiqueta fica **acima** do elemento, nunca por cima — muitos problemas estão
+  em ícones de 18x12px, e a etiqueta é maior que isso;
+- ao escolher um problema, um **holofote**: a página escurece em volta dele e o
+  elemento continua no claro. É uma sombra de 9999px num retângulo vazio, que só
+  pinta o que está *fora*. O buraco tem folga e tamanho mínimo, senão não
+  ilumina nada num ícone pequeno;
+- os outros problemas viram **bolinhas sem número**.
+
+Esse último ponto veio da auditoria, não do desenho. A primeira tentativa foi
+deixá-los numerados e apagados (`opacity: 0.3`), e o AxeCore mediu o preço:
+número branco desbotado sobre etiqueta desbotada dá **2,91:1** de contraste,
+quando o mínimo é 4,5:1. Texto ilegível não é discreto, é só ilegível.
+
+**Conferido:** zero violações em **seis telas x dois temas** (a tela nova, "um
+problema destacado", entrou para a auditoria), lint limpo, build de produção
+gerado, os 217 testes do backend passando e os oito casos ruins de uso
+aprovados pela interface.
+
+
 ## Pendência registrada — o site não abre na rede da faculdade
 
 **Relatado pelo dono do projeto em 2026-09-02, adiado por decisão dele mesmo.** Não investigar
@@ -399,8 +450,9 @@ anteriores. A `main` continua intocada.
 | 3 | **feita** | progresso real, fim do laço infinito, fim da corrida entre análises |
 | 4 | **feita, não verificada** | build de produção, `docker-compose.prod.yml`, Nginx com compressão e cabeçalhos |
 | 5 | **feita** | fallback dinâmico de modelo, classificação de erro estruturada |
-| 6 | **feita** | zero violações nas cinco telas + quatro checagens de teclado |
+| 6 | **feita** | zero violações nas seis telas x dois temas + quatro checagens de teclado |
 | 7 | **feita** | painel do site com os problemas marcados, ligação nos dois sentidos, critérios WCAG |
+| 7.6 | **feita** | painel dividido com barra arrastável, lados que fecham e abrem, marcações refeitas com holofote |
 
 ### O que falta, e por quê
 
@@ -428,7 +480,7 @@ numa análise longa. Os outros oito são conferidos automaticamente por
 |--------|----------|
 | `scripts/verificar.ps1` | um comando: ambiente, 217 testes, lint e build |
 | `scripts/rodar_local.ps1` | abre o AcessiLab na máquina, sem Docker |
-| `scripts/auditar_a_si_mesmo.py` | roda o AxeCore no próprio AcessiLab, nas cinco telas |
+| `scripts/auditar_a_si_mesmo.py` | roda o AxeCore no próprio AcessiLab, nas seis telas e nos dois temas |
 | `scripts/conferir_casos_dificeis.py` | percorre a lista de "Qualidade Esperada" do `AGENTS.md` pela interface |
 | `scripts/gerar_pdf.py` | gera o PDF do documento explicativo |
 | `.vscode/` | depurar, testar e rodar tarefas direto pelo editor |
