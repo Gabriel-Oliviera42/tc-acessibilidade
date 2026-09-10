@@ -395,6 +395,61 @@ gerado, os 217 testes do backend passando e os oito casos ruins de uso
 aprovados pela interface.
 
 
+### 7.7 Segunda rodada de ajustes, depois do dono do projeto usar
+
+Com o painel na mão, apareceram oito coisas. Todas atendidas.
+
+**Duas faixas de texto saíram.** "Do mais grave para o menos grave..." e "Foto
+da página no momento da análise" ocupavam uma linha de altura em toda tela para
+dizer o que a própria tela já mostra. A faixa da foto virou condicional: só
+aparece quando há aviso de verdade (problemas sem posição, ou página cortada).
+
+**O painel ficou mais alto** — de `100vh-15rem` para `100vh-6rem` — e abrir um
+lado agora rola a página até o painel. Antes, quem estava no fim do relatório e
+abria a foto continuava no fim do relatório, com a foto acima da linha de visão.
+
+**Fechar arrastando funciona sem soltar.** A distância entre "travou no mínimo"
+e "fechou" era de 150px, e nesse trecho nada acontecia — parecia que só a aba
+fechava. Agora são 60px, e a barra fica vermelha o caminho inteiro.
+
+Isso expôs um defeito sério: fechar arrastando **desmonta a própria barra**, e
+com ela o `onPointerUp`. O arrasto nunca terminava. O efeito não aparecia na
+hora e estragava a página depois — cursor de redimensionar preso, nenhum texto
+selecionável, animações desligadas. Corrigido ouvindo `pointerup` no `window`,
+que continua funcionando depois que a barra deixa de existir.
+
+**Abrir e fechar ganharam animação** (220ms), feita só com CSS. O `visibility:
+hidden` do lado fechado é adiado pelo tempo exato da animação, com
+`visibility 0s linear 220ms` — assim o conteúdo some de verdade (teclado e
+leitor de tela) sem sumir antes da animação acabar. A primeira tentativa
+guardava isso num estado com `setTimeout`, e o lint do React reclamou com razão:
+mudar estado dentro de efeito provoca renderização em cascata.
+
+**Só a etiqueta recebe clique.** O retângulo inteiro era o botão, e problemas
+aninhados ficavam inalcançáveis — o retângulo do elemento maior cobria o do
+menor e o clique parava sempre no maior. Agora o retângulo é
+`pointer-events: none` e quem clica é a etiqueta. As etiquetas também se
+empilham por tamanho: o elemento menor fica por cima, para o alvo dele nunca
+ficar embaixo do maior.
+
+**O holofote ficou justo.** A folga caiu de 10px para 5px e o mínimo de 40px
+para 24px: num ícone pequeno com a foto reduzida, o halo antigo era várias vezes
+maior que o elemento e parecia que o holofote errava o alvo.
+
+**Clicar numa etiqueta agora informa.** Uma faixa no rodapé do painel mostra o
+número, o nome da regra e o HTML do elemento. Fica no rodapé, e não colada ao
+elemento, justamente por causa do tamanho: um balão junto de um ícone de 18x12px
+não teria onde caber, e junto de um cabeçalho de página inteira ficaria perdido.
+No rodapé o mesmo desenho serve para os dois — e não cobre a parte da foto que
+a pessoa acabou de mandar iluminar.
+
+**Os marcadores da WCAG viraram texto legível.** A tela mostrava `WCAG2A` e
+`WCAG244` crus. Agora são "WCAG 2.0 A" e "Critério 2.4.4". E o vazio virou
+informação: as regras sem nenhum critério recebem "Boa prática", porque o
+AxeCore separa as regras em duas famílias — violação de critério da norma, e
+recomendação própria dele. Não mostrar nada parecia defeito da nossa tela.
+
+
 ## Pendência registrada — o site não abre na rede da faculdade
 
 **Relatado pelo dono do projeto em 2026-09-02, adiado por decisão dele mesmo.** Não investigar
@@ -453,6 +508,7 @@ anteriores. A `main` continua intocada.
 | 6 | **feita** | zero violações nas seis telas x dois temas + quatro checagens de teclado |
 | 7 | **feita** | painel do site com os problemas marcados, ligação nos dois sentidos, critérios WCAG |
 | 7.6 | **feita** | painel dividido com barra arrastável, lados que fecham e abrem, marcações refeitas com holofote |
+| 7.7 | **feita** | ajustes depois do uso: painel mais alto, fecha arrastando, clique só na etiqueta, WCAG legível |
 
 ### O que falta, e por quê
 
@@ -480,6 +536,7 @@ numa análise longa. Os outros oito são conferidos automaticamente por
 |--------|----------|
 | `scripts/verificar.ps1` | um comando: ambiente, 217 testes, lint e build |
 | `scripts/rodar_local.ps1` | abre o AcessiLab na máquina, sem Docker |
+| `scripts/parar_local.ps1` | fecha o que ficou nas portas 8000 e 5173 |
 | `scripts/auditar_a_si_mesmo.py` | roda o AxeCore no próprio AcessiLab, nas seis telas e nos dois temas |
 | `scripts/conferir_casos_dificeis.py` | percorre a lista de "Qualidade Esperada" do `AGENTS.md` pela interface |
 | `scripts/gerar_pdf.py` | gera o PDF do documento explicativo |

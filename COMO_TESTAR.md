@@ -80,13 +80,26 @@ Em execuções seguidas, quando nada de dependência mudou, dá para pular a par
 powershell -ExecutionPolicy Bypass -File scripts\verificar.ps1 -PularInstalacao
 ```
 
-> **Se o site estiver rodando, use `-PularInstalacao`.** O passo de dependências
+> **Se o site estiver rodando, use `-PularInstalacao`** (ou pare o site com
+> `scripts\parar_local.ps1`). O passo de dependências
 > roda `npm ci`, que apaga a pasta `node_modules` antes de reinstalar — e o
 > Windows não deixa apagar arquivo em uso. Com o `rodar_local.ps1` aberto, o
 > `npm ci` morre no meio, com a pasta já meio apagada, e os passos seguintes
 > falham dizendo que `vite` não existe. O script confere a porta 5173 e avisa
 > antes de chegar nesse estado, mas o mais simples é fechar a janela do site ou
 > passar `-PularInstalacao`.
+
+**Para parar o site:**
+
+```bash
+powershell -ExecutionPolicy Bypass -File scripts\parar_local.ps1
+```
+
+Fechar as duas janelas que o `rodar_local.ps1` abriu resolve igual — mas só
+enquanto elas estão à vista. Se você minimizou, ou se elas sobraram de uma
+sessão anterior, a porta continua ocupada e a próxima tentativa de subir falha
+dizendo que o endereço já está em uso, sem explicar o motivo. O script acha
+quem está nas portas 8000 e 5173 e fecha.
 
 **O que esta camada pega:** teste quebrado, import errado, erro de sintaxe, lint, build
 quebrado, e qualquer mudança acidental nos valores congelados (timeout de 45s, recursos
