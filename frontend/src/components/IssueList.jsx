@@ -14,6 +14,36 @@ const severityClasses = {
   minor: 'border-cyan-200 dark:border-cyan-900 bg-cyan-50 dark:bg-cyan-950 text-cyan-800 dark:text-cyan-300',
 }
 
+/**
+ * Traduz um marcador do AxeCore para algo que se leia.
+ *
+ * O AxeCore devolve etiquetas como `wcag2a`, `wcag244` e `wcag1410`, e a
+ * primeira versao desta tela mostrava isso cru na interface -- "WCAG244" nao
+ * quer dizer nada para quem nao decorou a norma.
+ *
+ * Sao dois formatos:
+ *   nivel     wcag2a, wcag2aa, wcag21aa, wcag22aa  -> "WCAG 2.1 AA"
+ *   criterio  wcag244 -> 2.4.4      wcag1410 -> 1.4.10
+ *
+ * No criterio, os dois primeiros digitos sao o principio e a diretriz, e o
+ * resto e o numero do criterio -- por isso `wcag1410` e 1.4.10, e nao 1.41.0.
+ */
+function traduzirMarcador(marcador) {
+  const nivel = /^wcag(2\d?)(a{1,3})$/.exec(marcador)
+  if (nivel) {
+    const versao = nivel[1].length === 1 ? '2.0' : `2.${nivel[1][1]}`
+    return { texto: `WCAG ${versao} ${nivel[2].toUpperCase()}`, titulo: 'Nivel de conformidade exigido' }
+  }
+
+  const criterio = /^wcag(\d)(\d)(\d+)$/.exec(marcador)
+  if (criterio) {
+    const numero = `${criterio[1]}.${criterio[2]}.${criterio[3]}`
+    return { texto: `Criterio ${numero}`, titulo: `Criterio de sucesso ${numero} da WCAG` }
+  }
+
+  return { texto: marcador.toUpperCase(), titulo: marcador }
+}
+
 // Fundo do numero do problema. As mesmas cores da etiqueta sobre a foto.
 const numeroClasses = {
   critical: 'bg-red-700 dark:bg-red-600',
@@ -53,11 +83,6 @@ export default function IssueList({
 
   return (
     <div className="flex flex-col">
-      <p className="border-b border-slate-100 bg-slate-50 px-4 py-2 text-xs leading-5 text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-400">
-        Do mais grave para o menos grave. O numero de cada problema e o mesmo
-        que aparece na etiqueta sobre a foto do site.
-      </p>
-
       <div className="space-y-3 p-3">
         {errosOrdenados.map((erro, index) => (
           <article
@@ -111,16 +136,37 @@ export default function IssueList({
                 {erro.ajuda}
               </h3>
 
-              {(erro.wcag?.length > 0 || erro.ajuda_url) && (
-                <div className="flex flex-wrap items-center gap-2">
-                  {erro.wcag?.map((criterio) => (
-                    <span
-                      key={criterio}
-                      className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[0.7rem] uppercase tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-                    >
-                      {criterio}
-                    </span>
-                  ))}
+              <div className="flex flex-wrap items-center gap-2">
+                {erro.wcag?.length > 0 ? (
+                  erro.wcag.map((marcador) => {
+                    const { texto, titulo } = traduzirMarcador(marcador)
+                    return (
+                      <span
+                        key={marcador}
+                        title={titulo}
+                        className="rounded bg-slate-100 px-2 py-0.5 text-[0.7rem] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                      >
+                        {texto}
+                      </span>
+                    )
+                  })
+                ) : (
+                  /*
+                    Sem nenhum marcador da WCAG.
+
+                    Nao e falta de informacao: o AxeCore separa as regras em
+                    duas familias. Uma aponta violacao de um criterio da norma;
+                    a outra e recomendacao propria dele ("best practice"), como
+                    "a pagina deveria ter um <main>". A segunda nao tem criterio
+                    para citar -- e o vazio parecia defeito da nossa tela.
+                  */
+                  <span
+                    title="Recomendacao do AxeCore. Nao viola um criterio da WCAG, mas melhora a acessibilidade."
+                    className="rounded bg-slate-100 px-2 py-0.5 text-[0.7rem] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                  >
+                    Boa pratica
+                  </span>
+                )}
 
                   {erro.ajuda_url && (
                     <a
@@ -133,8 +179,7 @@ export default function IssueList({
                       Ver a regra explicada
                     </a>
                   )}
-                </div>
-              )}
+              </div>
 
               <div className="flex flex-wrap gap-2">
                 {chavesComMarca?.has(erro.chave) && (

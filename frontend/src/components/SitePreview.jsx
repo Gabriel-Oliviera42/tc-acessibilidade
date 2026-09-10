@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Info } from 'lucide-react'
+import { Info, X } from 'lucide-react'
 
 // Mesma escala do relatório, para o retângulo na foto e o item da lista
 // falarem a mesma língua.
@@ -128,6 +128,22 @@ export default function SitePreview({
     ? captura.marcas.find((m) => m.chave === erroSelecionado)
     : null
 
+  const problemaEscolhido = erroSelecionado ? dadosPorChave.get(erroSelecionado) : null
+
+  /*
+    Quem fica na frente de quem.
+
+    Problemas se aninham: o retângulo de um cabeçalho inteiro contém o do link
+    dentro dele. Empilhando na ordem da lista, o maior podia cair por cima do
+    menor e roubar o clique. Ordenando por área -- o menor por último, portanto
+    mais acima --, a etiqueta do elemento pequeno fica sempre alcançável.
+  */
+  const camadaPorChave = new Map(
+    [...captura.marcas]
+      .sort((a, b) => (b.largura * b.altura) - (a.largura * a.altura))
+      .map((m, i) => [m.chave, 10 + i]),
+  )
+
   // A area iluminada pelo holofote.
   //
   // Nao e exatamente o elemento. Muito problema esta num icone de 18x12px, e
@@ -139,8 +155,11 @@ export default function SitePreview({
     if (!marcaEscolhida) return null
 
     const emPixelsDaTela = escala > 0 ? 1 / escala : 1
-    const folga = 10 * emPixelsDaTela
-    const minimo = 40 * emPixelsDaTela
+    // Folga curta e mínimo baixo. Com 10px de folga e 40px de mínimo, um ícone
+    // pequeno numa foto reduzida ficava dentro de um halo várias vezes maior
+    // que ele -- parecia que o holofote errava o alvo.
+    const folga = 5 * emPixelsDaTela
+    const minimo = 24 * emPixelsDaTela
 
     const largura = Math.max(marcaEscolhida.largura + folga * 2, minimo)
     const altura = Math.max(marcaEscolhida.altura + folga * 2, minimo)
@@ -156,24 +175,31 @@ export default function SitePreview({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-start gap-2 border-b border-slate-100 bg-slate-50 px-4 py-2 text-xs leading-5 text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-400">
-        <Info size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-        <p>
-          Foto da pagina no momento da analise.
-          {captura.elementos_sem_posicao > 0 && (
-            <>
-              {' '}
-              <strong className="font-semibold text-slate-700 dark:text-slate-300">
-                {captura.elementos_sem_posicao} problema
-                {captura.elementos_sem_posicao === 1 ? '' : 's'} nao aparece
-                {captura.elementos_sem_posicao === 1 ? '' : 'm'} aqui
-              </strong>
-              {' '}porque sao de elementos invisiveis ou de estrutura. A lista continua completa.
-            </>
-          )}
-          {captura.cortada && ' A pagina e muito longa e a foto mostra so o comeco.'}
-        </p>
-      </div>
+      {/*
+        A faixa de aviso só aparece quando há aviso.
+
+        Antes ela era permanente, só para dizer "foto da pagina no momento da
+        analise" -- informação que a própria imagem já dá. Custava uma linha de
+        altura em todas as telas para não contar nada.
+      */}
+      {(captura.elementos_sem_posicao > 0 || captura.cortada) && (
+        <div className="flex shrink-0 items-start gap-2 border-b border-slate-100 bg-slate-50 px-4 py-2 text-xs leading-5 text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-400">
+          <Info size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <p>
+            {captura.elementos_sem_posicao > 0 && (
+              <>
+                <strong className="font-semibold text-slate-700 dark:text-slate-300">
+                  {captura.elementos_sem_posicao} problema
+                  {captura.elementos_sem_posicao === 1 ? '' : 's'} nao aparece
+                  {captura.elementos_sem_posicao === 1 ? '' : 'm'} aqui
+                </strong>
+                {' '}porque sao de elementos invisiveis ou de estrutura. A lista continua completa.
+              </>
+            )}
+            {captura.cortada && ' A pagina e muito longa e a foto mostra so o comeco.'}
+          </p>
+        </div>
+      )}
 
       <div ref={palcoRef} className="min-h-0 flex-1 overflow-auto bg-slate-100 dark:bg-slate-800">
         {status === 'erro' ? (
@@ -280,13 +306,22 @@ export default function SitePreview({
                 : 'translate(3px, 3px)'
 
               return (
-                <button
+                /*
+                  QUEM RECEBE O CLIQUE
+
+                  O retângulo inteiro era um botão, e isso tornava impossível
+                  escolher um problema que está dentro de outro: o retângulo do
+                  elemento maior cobre o do menor, e o clique parava sempre no
+                  maior.
+
+                  Agora o retângulo não recebe clique nenhum (`pointer-events:
+                  none`) -- ele só desenha o contorno. Quem clica é a etiqueta,
+                  que é pequena e fica no canto de cada elemento. Elementos
+                  aninhados têm cantos diferentes, então cada um tem seu próprio
+                  alvo, do tamanho de um botão de verdade.
+                */
+                <div
                   key={marca.chave}
-                  type="button"
-                  data-chave={marca.chave}
-                  onClick={() => aoSelecionarMarca?.(marca.chave)}
-                  aria-pressed={escolhida}
-                  aria-label={`Problema ${numero}, ${cor.nome.toLowerCase()}: ${problema?.ajuda || marca.regra}`}
                   style={{
                     position: 'absolute',
                     left: marca.x,
@@ -294,9 +329,9 @@ export default function SitePreview({
                     width: Math.max(marca.largura, 8),
                     height: Math.max(marca.altura, 8),
                     color: cor.cor,
-                    zIndex: escolhida ? 20 : 10,
+                    zIndex: escolhida ? 500 : camadaPorChave.get(marca.chave) || 10,
                   }}
-                  className="border-0 bg-transparent p-0 focus:outline-none"
+                  className="pointer-events-none"
                 >
                   {/*
                     Contorno: cheio no escolhido, tracejado quando ninguem
@@ -320,36 +355,93 @@ export default function SitePreview({
                     />
                   )}
 
-                  {recuada ? (
-                    <span
-                      aria-hidden="true"
-                      style={{
+                  <button
+                    type="button"
+                    data-chave={marca.chave}
+                    onClick={() => aoSelecionarMarca?.(escolhida ? null : marca.chave)}
+                    aria-pressed={escolhida}
+                    aria-label={`Problema ${numero}, ${cor.nome.toLowerCase()}: ${problema?.ajuda || marca.regra}`}
+                    style={recuada
+                      ? {
                         transform: `translate(-40%, -40%) scale(${compensar})`,
                         backgroundColor: cor.cor,
                         boxShadow: '0 0 0 1.5px rgba(255,255,255,.9)',
                         opacity: 0.75,
-                      }}
-                      className="absolute left-0 top-0 h-2.5 w-2.5 origin-top-left rounded-full"
-                    />
-                  ) : (
-                    <span
-                      aria-hidden="true"
-                      style={{
+                      }
+                      : {
                         transform: `${posicaoDaEtiqueta} scale(${aumento})`,
                         backgroundColor: cor.cor,
                         boxShadow: '0 0 0 2px rgba(255,255,255,.95), 0 1px 4px rgba(0,0,0,.45)',
                       }}
-                      className="absolute left-0 top-0 flex h-5 min-w-[1.25rem] origin-top-left items-center justify-center rounded px-1 font-mono text-[0.7rem] font-semibold leading-none text-white"
-                    >
-                      {numero}
-                    </span>
-                  )}
-                </button>
+                    className={`pointer-events-auto absolute left-0 top-0 origin-top-left cursor-pointer border-0 p-0 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
+                      recuada
+                        ? 'h-2.5 w-2.5 rounded-full'
+                        : 'flex h-5 min-w-[1.25rem] items-center justify-center rounded px-1 font-mono text-[0.7rem] font-semibold leading-none text-white'
+                    }`}
+                  >
+                    {recuada ? '' : numero}
+                  </button>
+                </div>
               )
             })}
           </div>
         )}
       </div>
+
+      {/*
+        A FAIXA DO PROBLEMA ESCOLHIDO
+
+        Clicar numa etiqueta precisava dizer alguma coisa -- e mais ainda com o
+        relatório fechado, quando a lista da esquerda nem está na tela.
+
+        Ela fica no rodapé do painel, e não colada no elemento, exatamente por
+        causa dos tamanhos: um balão junto de um ícone de 18x12px não teria onde
+        caber, e junto de um cabeçalho de página inteira ficaria perdido no meio
+        do nada. No rodapé, o mesmo desenho serve para os dois -- e não cobre a
+        parte da foto que a pessoa acabou de mandar iluminar.
+      */}
+      {problemaEscolhido && (
+        <div className="shrink-0 border-t border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900">
+          <div className="flex items-start gap-2">
+            <span
+              aria-hidden="true"
+              style={{ backgroundColor: (CORES[problemaEscolhido.impacto] || CORES.minor).cor }}
+              className="mt-0.5 flex h-5 min-w-[1.25rem] shrink-0 items-center justify-center rounded px-1 font-mono text-[0.7rem] font-semibold leading-none text-white"
+            >
+              {numeroPorChave.get(problemaEscolhido.chave)}
+            </span>
+
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold leading-5 text-slate-950 dark:text-slate-50">
+                {problemaEscolhido.ajuda}
+              </p>
+
+              {/*
+                tabIndex={0} de novo: o bloco rola de lado quando o HTML e
+                longo, e uma area rolavel que nao recebe foco e conteudo
+                inalcancavel para quem usa so o teclado.
+              */}
+              <code
+                tabIndex={0}
+                role="group"
+                aria-label={`Codigo HTML do elemento com problema: ${problemaEscolhido.id}`}
+                className="mt-1 block overflow-x-auto whitespace-pre rounded bg-slate-950 px-2 py-1 font-mono text-[0.7rem] leading-5 text-slate-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-400"
+              >
+                {problemaEscolhido.elemento_html}
+              </code>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => aoSelecionarMarca?.(null)}
+              aria-label="Tirar o destaque deste problema"
+              className="shrink-0 rounded p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
