@@ -155,7 +155,27 @@ if ($saidaPytest -ne 0) {
 # ---------------------------------------------------------------------------
 Escrever-Titulo "5/7  Dependencias do frontend"
 
-if ($PularInstalacao -and (Test-Path (Join-Path $frontend "node_modules"))) {
+# O 'npm ci' APAGA a pasta node_modules antes de reinstalar. Se o servidor de
+# desenvolvimento estiver rodando, ele esta com o esbuild.exe aberto, e o
+# Windows nao deixa apagar um arquivo em uso: o npm morre no meio, com a pasta
+# ja meio apagada, e os passos seguintes falham com 'vite nao e reconhecido'.
+#
+# O erro que o npm mostra nessa hora ("EPERM: operation not permitted") nao diz
+# nada sobre o servidor. Entao conferimos antes e explicamos.
+$servidorLigado = $null -ne (Get-NetTCPConnection -State Listen -LocalPort 5173 -ErrorAction SilentlyContinue)
+
+if ($servidorLigado -and -not $PularInstalacao) {
+    Write-Host "  O site esta rodando na porta 5173." -ForegroundColor Yellow
+    Write-Host ""
+    Write-Host "  O 'npm ci' precisa apagar a pasta node_modules, e nao consegue"
+    Write-Host "  enquanto o servidor estiver usando os arquivos dela."
+    Write-Host ""
+    Write-Host "  Escolha um dos dois:" -ForegroundColor Yellow
+    Write-Host "    1. Feche a janela do rodar_local.ps1 e rode este script de novo."
+    Write-Host "    2. Rode assim, para pular a reinstalacao:" -ForegroundColor Gray
+    Write-Host "       .\scripts\verificar.ps1 -PularInstalacao" -ForegroundColor Gray
+    Registrar-Falha "npm ci" "O servidor de desenvolvimento (porta 5173) estava ligado. Feche-o, ou use -PularInstalacao."
+} elseif ($PularInstalacao -and (Test-Path (Join-Path $frontend "node_modules"))) {
     Write-Host "  pulado (-PularInstalacao)" -ForegroundColor DarkGray
 } else {
     Write-Host "  npm ci  (instala exatamente o que esta no package-lock.json)"

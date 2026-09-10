@@ -323,12 +323,27 @@ async def auditar(endereco: str, tema: str = "claro") -> int:
             # nunca veria a interface nova -- justamente a que tem mais
             # elementos interativos por metro quadrado.
             try:
-                await pagina.click('[aria-controls="painel-do-site"]')
+                # O painel comeca fechado (para a foto carregar por tras) e
+                # volta pela aba na borda.
+                await pagina.click('button:has-text("Visual do site")')
                 await pagina.wait_for_timeout(4000)
 
-                marcas = await pagina.locator("#painel-do-site button[data-chave]").count()
+                marcas = await pagina.locator(
+                    'section[aria-label="Visual do site"] button[data-chave]'
+                ).count()
+
                 total_de_violacoes += relatar(
                     f"painel do site aberto ({marcas} marcacoes sobre a foto)",
+                    (await axe.run(pagina)).response,
+                )
+
+                # Com um problema escolhido: e o estado com veu, contorno forte
+                # e etiqueta destacada -- o que mais mexe em cor e contraste.
+                await pagina.click('article:first-of-type button:has-text("Mostrar na foto")')
+                await pagina.wait_for_timeout(1500)
+
+                total_de_violacoes += relatar(
+                    "painel do site com um problema destacado",
                     (await axe.run(pagina)).response,
                 )
             except Exception as erro:
