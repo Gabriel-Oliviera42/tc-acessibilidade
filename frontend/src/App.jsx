@@ -9,6 +9,7 @@ import ProjectFooter from './components/ProjectFooter'
 import UrlAnalyzerForm from './components/UrlAnalyzerForm'
 import { useTema } from './useTema'
 import SitePreview from './components/SitePreview'
+import PainelDividido from './components/PainelDividido'
 import { CheckCircle2, ListChecks, WandSparkles } from 'lucide-react'
 
 // Quanto tempo, no maximo, vale a pena continuar perguntando "ja acabou?".
@@ -71,8 +72,6 @@ function mensagemDeErro(error, padrao) {
   return padrao
 }
 
-const CHAVE_PAINEL = 'acessilab:painel-do-site-aberto'
-
 function App() {
   const { escuro, alternarTema } = useTema()
 
@@ -87,24 +86,6 @@ function App() {
   // Chave do problema em foco, compartilhada entre a lista e a foto: e ela que
   // liga os dois sentidos (clicar no erro destaca o retangulo, e vice-versa).
   const [erroSelecionado, setErroSelecionado] = useState(null)
-
-  // Fechado por padrao na primeira visita: quem so quer o relatorio nao paga o
-  // custo de baixar uma imagem que pode ter varios MB. A escolha e lembrada.
-  const [painelDoSiteAberto, setPainelDoSiteAberto] = useState(() => {
-    try {
-      return window.localStorage.getItem(CHAVE_PAINEL) === 'sim'
-    } catch {
-      return false
-    }
-  })
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(CHAVE_PAINEL, painelDoSiteAberto ? 'sim' : 'nao')
-    } catch {
-      // Navegador com armazenamento bloqueado: so perde a preferencia.
-    }
-  }, [painelDoSiteAberto])
 
   const [chatAberto, setChatAberto] = useState(false)
   const [mensagens, setMensagens] = useState([
@@ -148,17 +129,23 @@ function App() {
 
   const telaInicial = !carregando && !erroBackend && !resultado
 
-  // Quais problemas tem retangulo na foto. So esses ganham o botao "Ver na
-  // foto" na lista -- oferecer o botao para um erro sem marca seria prometer
-  // algo que nao acontece.
+  // A ordem dos problemas mora aqui, e nao dentro da lista.
+  //
+  // E ela que da o NUMERO de cada problema, e o mesmo numero aparece na
+  // etiqueta sobre a foto. Se cada lado ordenasse por conta, o "3" da lista
+  // poderia ser o "7" da foto -- e a ligacao entre os dois viraria mentira.
+  const GRAVIDADE = { critical: 0, serious: 1, moderate: 2, minor: 3 }
+
+  const problemasOrdenados = [...(resultado?.erros || [])].sort((a, b) => {
+    const pesoA = GRAVIDADE[a.impacto] ?? 99
+    const pesoB = GRAVIDADE[b.impacto] ?? 99
+    if (pesoA !== pesoB) return pesoA - pesoB
+    return String(a.id).localeCompare(String(b.id))
+  })
+
   const chavesComMarca = new Set(
     (resultado?.captura?.marcas || []).map((marca) => marca.chave)
   )
-
-  const verNaFoto = (chave) => {
-    setPainelDoSiteAberto(true)
-    setErroSelecionado(chave)
-  }
 
   const mostrarRecursoFuturo = (recurso) => {
     setAvisoInterface(`${recurso} sera adicionado em uma etapa futura.`)
@@ -403,7 +390,15 @@ function App() {
         </>
       ) : (
         <>
-          <main id="conteudo-principal" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+          {/*
+            A tela de relatorio e mais larga que a inicial (1152px -> 1600px).
+
+            Ela deixou de ser uma pagina de leitura e virou area de trabalho:
+            relatorio e site lado a lado. Com a largura antiga, fechar o
+            relatorio dava so 83% do tamanho real a foto; agora chega aos 100%,
+            que e o que torna o texto do site legivel sem botao de zoom nenhum.
+          */}
+          <main id="conteudo-principal" tabIndex={-1} className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 sm:px-6">
             <section className="mb-5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
               <UrlAnalyzerForm
                 url={url}
@@ -418,43 +413,60 @@ function App() {
 
             <AnalysisSummary resultado={resultado} contagem={contagem} />
 
-            {/*
-              A coluna da direita cresce quando o painel do site esta aberto.
-
-              Com os 300px de sempre, a foto de uma pagina de 1280px de largura
-              ficava reduzida a menos de 200px na tela -- tecnicamente correta e
-              completamente ilegivel. Aberto, o painel divide a largura por
-              igual com o relatorio.
-            */}
-            <div
-              className={`mt-5 grid gap-5 ${
-                painelDoSiteAberto
-                  ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'
-                  : 'lg:grid-cols-[minmax(0,1fr)_300px]'
-              }`}
-            >
-              <div className="space-y-5">
-                <AnalysisStatus statusAnalise={statusAnalise} erroBackend={erroBackend} />
-                <IssueList
-                  resultado={resultado}
-                  perguntarSobreErro={perguntarSobreErro}
-                  erroSelecionado={erroSelecionado}
-                  chavesComMarca={chavesComMarca}
-                  aoVerNaFoto={verNaFoto}
-                />
-              </div>
-
-              <aside className="space-y-5">
-                <SitePreview
-                  ticketId={ticketAtual}
-                  captura={resultado?.captura}
-                  aberto={painelDoSiteAberto}
-                  setAberto={setPainelDoSiteAberto}
-                  erroSelecionado={erroSelecionado}
-                  aoSelecionarMarca={setErroSelecionado}
-                />
-              </aside>
+            <div className="mt-5">
+              <AnalysisStatus statusAnalise={statusAnalise} erroBackend={erroBackend} />
             </div>
+
+            {/*
+              Relatorio e site dividindo a tela, com a barra do meio arrastavel.
+
+              A barra E o zoom: a foto sempre ocupa a largura disponivel, entao
+              puxar a barra para a esquerda faz a pagina crescer, e fechar o
+              relatorio da a tela inteira ao site -- que e quando a foto chega
+              ao tamanho real. Um seletor de zoom seria um segundo jeito de
+              fazer exatamente a mesma coisa.
+            */}
+            <PainelDividido
+              rotuloEsquerda="Problemas encontrados"
+              rotuloDireita="Visual do site"
+              cabecalhoEsquerda={
+                <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-700">
+                  <h2 className="text-sm font-semibold text-slate-950 dark:text-slate-50">
+                    Problemas encontrados
+                  </h2>
+                  <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                    {problemasOrdenados.length} no total
+                  </span>
+                </div>
+              }
+              cabecalhoDireita={
+                <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-700">
+                  <h2 className="text-sm font-semibold text-slate-950 dark:text-slate-50">
+                    Visual do site
+                  </h2>
+                  <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                    {chavesComMarca.size} marcados na foto
+                  </span>
+                </div>
+              }
+            >
+              <IssueList
+                resultado={resultado}
+                problemas={problemasOrdenados}
+                perguntarSobreErro={perguntarSobreErro}
+                erroSelecionado={erroSelecionado}
+                chavesComMarca={chavesComMarca}
+                aoSelecionar={setErroSelecionado}
+              />
+
+              <SitePreview
+                ticketId={ticketAtual}
+                captura={resultado?.captura}
+                problemas={problemasOrdenados}
+                erroSelecionado={erroSelecionado}
+                aoSelecionarMarca={setErroSelecionado}
+              />
+            </PainelDividido>
           </main>
 
           <ProjectFooter compact />
