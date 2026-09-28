@@ -250,6 +250,33 @@ O que vale a pena fazer, em ordem de utilidade:
 
 ---
 
+## Um endurecimento opcional, para depois da defesa
+
+O `nginx.prod.conf` ja manda os cabecalhos de seguranca de praxe:
+`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`,
+`Permissions-Policy`, `server_tokens off` e um limite de 256 KB por requisicao.
+
+Falta um: **`Content-Security-Policy`**. Ele diz ao navegador de onde o site
+pode carregar script, estilo e imagem, e e a defesa mais forte que existe
+contra injecao de codigo numa pagina.
+
+**Nao coloquei**, de proposito. Uma CSP mal ajustada quebra o site inteiro em
+silencio -- o navegador simplesmente para de carregar o que ela nao permitiu --
+e nao ha Docker nesta maquina para eu testar a configuracao de producao antes
+de te entregar. Enviar isso sem teste, perto da data da defesa, e risco sem
+necessidade: nao ha nenhuma falha conhecida que ela esteja tapando hoje.
+
+Quando houver tempo e calma, o caminho seguro e ligar primeiro em modo de
+observacao, que avisa sem bloquear nada:
+
+```nginx
+add_header Content-Security-Policy-Report-Only "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'" always;
+```
+
+Abrir o site, usar tudo, olhar o console do navegador. So quando nao aparecer
+nenhum aviso e que vale trocar `-Report-Only` pelo cabecalho de verdade.
+
+
 ## Coisas pequenas que ficaram anotadas
 
 - **A marca é uma reconstrução.** O "AcessiLab" do cabeçalho é escrito com a
