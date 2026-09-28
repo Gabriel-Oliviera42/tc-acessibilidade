@@ -28,6 +28,12 @@ const DURACAO_MS = 1150
  *
  * Não anima sozinha em momento nenhum: só quando alguém clica.
  *
+ * NUNCA QUEBRA EM DUAS LINHAS
+ * ---------------------------
+ * `whitespace-nowrap` nao e enfeite. Num celular de 390px o cabecalho ficava
+ * apertado e o nome quebrava no meio -- "AcessiLa" numa linha e "b" na outra,
+ * com o losango solto. Uma marca partida ao meio parece defeito do site.
+ *
  * SOBRE A FONTE
  * -------------
  * Usa a fonte do próprio site, sem baixar nenhuma outra. Uma fonte de marca
@@ -58,7 +64,7 @@ export default function Marca({ className = '' }) {
       onClick={tocar}
       aria-label="AcessiLab"
       title="AcessiLab"
-      className={`marca group rounded-md text-xl font-bold leading-none tracking-tight text-slate-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 dark:text-slate-50 dark:focus-visible:ring-offset-slate-900 ${
+      className={`marca group whitespace-nowrap rounded-md text-xl font-bold leading-none tracking-tight text-slate-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 dark:text-slate-50 dark:focus-visible:ring-offset-slate-900 ${
         animando ? 'marca-tocando' : ''
       } ${className}`}
     >
