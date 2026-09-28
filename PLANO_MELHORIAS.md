@@ -509,6 +509,7 @@ anteriores. A `main` continua intocada.
 | 7 | **feita** | painel do site com os problemas marcados, ligação nos dois sentidos, critérios WCAG |
 | 7.6 | **feita** | painel dividido com barra arrastável, lados que fecham e abrem, marcações refeitas com holofote |
 | 7.7 | **feita** | ajustes depois do uso: painel mais alto, fecha arrastando, clique só na etiqueta, WCAG legível |
+| 7.8 | **feita** | rosto do assistente, marca com o pingo animado, checagem de movimento reduzido |
 
 ### O que falta, e por quê
 
@@ -537,6 +538,7 @@ numa análise longa. Os outros oito são conferidos automaticamente por
 | `scripts/verificar.ps1` | um comando: ambiente, 217 testes, lint e build |
 | `scripts/rodar_local.ps1` | abre o AcessiLab na máquina, sem Docker |
 | `scripts/parar_local.ps1` | fecha o que ficou nas portas 8000 e 5173 |
+| `PARA_O_SERVIDOR.md` | o que falta para o deploy, na ordem, com os comandos |
 | `scripts/auditar_a_si_mesmo.py` | roda o AxeCore no próprio AcessiLab, nas seis telas e nos dois temas |
 | `scripts/conferir_casos_dificeis.py` | percorre a lista de "Qualidade Esperada" do `AGENTS.md` pela interface |
 | `scripts/gerar_pdf.py` | gera o PDF do documento explicativo |
