@@ -43,6 +43,8 @@ import asyncio
 import time
 from pathlib import Path
 
+from playwright.async_api import TimeoutError as PlaywrightTimeoutError
+
 from core.config import settings
 from core.logging_config import get_logger
 from core.url_guard import validar_url_para_analise
@@ -198,13 +200,33 @@ async def capturar_pagina_marcada(page, url: str, violacoes: list, ticket_id: st
 
         await page.route("**/*", apenas_checar_destino)
 
+        t_passo = time.time()
         await page.reload(wait_until="load", timeout=settings.analysis_timeout_ms)
+        t_recarga = time.time() - t_passo
 
-        # Um instante para imagens preguicosas e fontes assentarem.
-        await page.wait_for_timeout(1200)
+        # Espera as imagens preguicosas e as fontes assentarem.
+        #
+        # Isto era um `wait_for_timeout(1200)` -- um sono fixo de 1,2 segundo,
+        # pago inteiro em toda analise, acertasse ou nao. Numa pagina leve o
+        # trabalho acabava em 300ms e o resto era espera pura; numa pesada,
+        # 1,2s podia nao bastar.
+        #
+        # `networkidle` espera a rede ficar quieta por meio segundo, que e o
+        # sinal de que as imagens terminaram de chegar -- e devolve assim que
+        # isso acontece. O teto continua sendo 1,2s: em pagina que nunca fica
+        # quieta (anuncio, telemetria, chat ao vivo) o comportamento e o mesmo
+        # de antes, e seguimos em frente.
+        t_passo = time.time()
+        try:
+            await page.wait_for_load_state("networkidle", timeout=1200)
+        except PlaywrightTimeoutError:
+            pass
+        t_espera = time.time() - t_passo
 
+        t_passo = time.time()
         seletores, descricoes = montar_seletores(violacoes)
         medicao = await page.evaluate(_MEDIR_ELEMENTOS, seletores)
+        t_medicao = time.time() - t_passo
 
         pagina = medicao["pagina"]
         altura_real = pagina["altura"]
@@ -212,6 +234,8 @@ async def capturar_pagina_marcada(page, url: str, violacoes: list, ticket_id: st
 
         PASTA_CAPTURAS.mkdir(parents=True, exist_ok=True)
         destino = caminho_da_captura(ticket_id)
+
+        t_passo = time.time()
 
         if altura_real > altura_limitada:
             # Pagina muito longa: fotografa so o comeco. Melhor uma foto
@@ -223,6 +247,8 @@ async def capturar_pagina_marcada(page, url: str, violacoes: list, ticket_id: st
         else:
             await page.screenshot(path=str(destino), full_page=True)
 
+        t_foto = time.time() - t_passo
+
         tamanho_kb = destino.stat().st_size / 1024
 
         # Retangulos que ficaram fora da parte fotografada nao servem.
@@ -232,10 +258,14 @@ async def capturar_pagina_marcada(page, url: str, violacoes: list, ticket_id: st
             if caixa["y"] < altura_limitada
         ]
 
+        # O tempo passo a passo, e nao so o total: sem isto nao ha como saber,
+        # olhando o log do servidor, se a lentidao de uma analise foi a rede do
+        # site alvo, a foto, ou a medicao dos elementos.
         logger.info(
             f"Captura pronta: {pagina['largura']}x{altura_limitada}px, "
             f"{tamanho_kb:.0f} KB, {len(marcas)} marcacoes "
-            f"({time.time() - inicio:.1f}s)"
+            f"({time.time() - inicio:.1f}s | recarga {t_recarga:.2f}s + "
+            f"espera {t_espera:.2f}s + medicao {t_medicao:.2f}s + foto {t_foto:.2f}s)"
         )
 
         return {

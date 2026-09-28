@@ -94,18 +94,26 @@ async def executar_analise_completa(url: str, ao_progredir=None, ticket_id: str 
 
     # A resolucao de DNS e bloqueante; roda fora do laco de eventos para nao
     # travar o worker enquanto espera a resposta do servidor de nomes.
+    #
+    # E o passo mais imprevisivel da analise inteira, e ate agora era o unico
+    # sem medicao. Perguntar o endereco de um dominio costuma levar
+    # milissegundos, mas depende de um servidor de nomes que nao e nosso: se
+    # ele estiver lento, ou se o dominio nao existir e a resposta vier por
+    # tentativa e erro, sao segundos -- antes de o navegador sequer abrir.
+    t_dns = time.time()
     validacao = await asyncio.to_thread(validar_url_para_analise, url)
+    t_dns = time.time() - t_dns
 
     if not validacao.permitido:
         log_motor(
-            f"ABORTADO na validacao [{validacao.codigo}]. "
+            f"ABORTADO na validacao [{validacao.codigo}] apos {t_dns:.3f}s. "
             f"Enderecos resolvidos: {validacao.enderecos_resolvidos or 'nenhum'}"
         )
         return montar_erro_analise(validacao.codigo, validacao.mensagem)
 
     parsed_url = urllib.parse.urlparse(url)
     log_motor(
-        f"URL validada. Dominio alvo: {parsed_url.netloc} "
+        f"URL validada em {t_dns:.3f}s. Dominio alvo: {parsed_url.netloc} "
         f"-> {', '.join(validacao.enderecos_resolvidos)}"
     )
 

@@ -1,4 +1,5 @@
 from celery import Celery
+from celery.signals import worker_process_init
 
 from core.config import settings
 
@@ -64,3 +65,24 @@ if settings.executar_sem_fila:
         task_store_eager_result=True,
         result_backend="cache+memory://",
     )
+
+
+# ---------------------------------------------------------------------------
+# Aquecimento do navegador
+# ---------------------------------------------------------------------------
+#
+# Quem roda a analise em producao e o worker, e nao a API -- entao e aqui que o
+# custo do primeiro Chromium precisa ser pago. Ver services/aquecimento.py para
+# a medicao que motivou isto.
+#
+# `worker_process_init` dispara em cada processo filho do worker, inclusive nos
+# que nascem depois de uma reciclagem por `worker_max_tasks_per_child`. O custo
+# por processo e pequeno (o grande e por maquina), e o aquecimento so acontece
+# uma vez em cada um.
+#
+# Em modo sem fila nao ha worker: quem aquece e a propria API, no main.py.
+@worker_process_init.connect
+def _aquecer_ao_iniciar_o_worker(**_):
+    from services.aquecimento import aquecer_navegador_em_segundo_plano
+
+    aquecer_navegador_em_segundo_plano()

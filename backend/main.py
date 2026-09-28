@@ -1,3 +1,6 @@
+import asyncio
+from contextlib import asynccontextmanager
+
 from celery.result import AsyncResult
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -18,7 +21,26 @@ setup_logging()
 
 logger = get_logger("API")
 
-app = FastAPI(title="Motor de Acessibilidade e IA")
+@asynccontextmanager
+async def ciclo_de_vida(_app: FastAPI):
+    """
+    O que acontece ao ligar e ao desligar a API.
+
+    No modo sem fila, quem roda a analise e esta propria API -- entao e ela que
+    precisa pagar o custo do primeiro Chromium, no arranque, e nao na primeira
+    analise de alguem. Em producao ha worker separado, e o aquecimento acontece
+    la (ver celery_app.py); faze-lo aqui tambem so gastaria memoria num
+    processo que nunca vai abrir navegador nenhum.
+    """
+    if settings.executar_sem_fila:
+        from services.aquecimento import aquecer_navegador_em_segundo_plano
+
+        aquecer_navegador_em_segundo_plano()
+
+    yield
+
+
+app = FastAPI(title="Motor de Acessibilidade e IA", lifespan=ciclo_de_vida)
 
 app.add_middleware(
     CORSMiddleware,
@@ -26,6 +48,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 
 
 # Um limitador para cada rota, porque os custos sao diferentes: analise gasta
@@ -248,7 +271,17 @@ async def solicitar_analise(req: AnaliseRequest, request: Request):
         return recusa
 
     try:
-        tarefa = tarefa_analisar_site.delay(req.url)
+        # `.delay()` fala com o Redis, e isso e uma espera de rede. Chamado
+        # direto aqui dentro, ele prende o laco de eventos: enquanto espera,
+        # NENHUM outro pedido e atendido -- nem o /analisar/status que o
+        # frontend usa para acompanhar, nem a foto da analise anterior.
+        #
+        # Com o Redis saudavel sao milissegundos e ninguem nota. O problema e
+        # justamente quando ele nao esta: a espera vira segundos, e a API
+        # inteira congela junto, em vez de so este pedido falhar.
+        #
+        # Em thread separada, o laco continua livre para atender o resto.
+        tarefa = await asyncio.to_thread(tarefa_analisar_site.delay, req.url)
     except Exception as erro:
         return resposta_fila_indisponivel("POST /analisar", erro)
 
