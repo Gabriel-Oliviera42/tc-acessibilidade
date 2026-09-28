@@ -1,17 +1,19 @@
 import { Download, Moon, Settings, Sun } from 'lucide-react'
 
+import Marca from './Marca'
+
 export default function AppHeader({ onSoon, escuro, alternarTema }) {
   return (
     <header className="border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/95">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-700 text-sm font-bold text-white">
-            AL
-          </div>
-          <div>
-            <p className="text-base font-semibold text-slate-950 dark:text-slate-50">AcessiLab</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Auditoria de acessibilidade com IA</p>
-          </div>
+        {/*
+          A marca substituiu o quadradinho "AL" com o nome escrito ao lado.
+          Eram duas coisas dizendo a mesma coisa; agora e uma so, com o pingo
+          do "i" no lugar do ponto -- e que gira ao ser clicado.
+        */}
+        <div>
+          <Marca />
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Auditoria de acessibilidade com IA</p>
         </div>
 
         <nav className="flex items-center gap-2">

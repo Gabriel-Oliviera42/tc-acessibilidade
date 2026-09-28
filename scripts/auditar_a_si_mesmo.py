@@ -230,6 +230,71 @@ async def checar_comportamento(pagina) -> int:
         print(f"  [FALHOU] Esc: fechou={fechou}, foco voltou ao botao={voltou}")
         falhas += 1
 
+    # 5. Com "reduzir movimento" ligado, o site realmente para de se mexer?
+    #
+    # Isto nao e detalhe de enfeite. Ha quem sinta enjoo, tontura ou enxaqueca
+    # com animacao na tela, e o criterio 2.2.2 da WCAG cobra que movimento
+    # continuo possa ser interrompido. Numa ferramenta que audita
+    # acessibilidade, ignorar o ajuste do proprio sistema seria contraditorio.
+    #
+    # O AxeCore nao ve nada disso: ele olha o HTML parado, e uma animacao
+    # rodando ou nao rodando tem exatamente o mesmo HTML.
+    await pagina.emulate_media(reduced_motion="reduce")
+    await pagina.wait_for_timeout(300)
+
+    # O rosto do assistente e o caso mais dificil: parte do movimento e CSS
+    # (respiracao, piscada) e parte e JavaScript (as pupilas seguindo o
+    # ponteiro). A regra do CSS nao alcanca a segunda.
+    await pagina.mouse.move(80, 600)
+    await pagina.wait_for_timeout(200)
+    await pagina.mouse.move(1200, 120)
+    await pagina.wait_for_timeout(300)
+
+    parado = await pagina.evaluate(
+        """() => {
+            const rosto = document.querySelector('.rosto');
+            if (!rosto) return null;
+            const pupila = rosto.querySelector('[data-pupila]');
+            const duracao = getComputedStyle(rosto).animationDuration;
+            return {
+                pupilaParada: !pupila.style.transform,
+                animacaoDesligada: parseFloat(duracao) < 0.01,
+            };
+        }"""
+    )
+
+    if parado is None:
+        print("  [FALHOU] nao achei o rosto do assistente na pagina")
+        falhas += 1
+    elif parado["pupilaParada"] and parado["animacaoDesligada"]:
+        print("  [ok] com 'reduzir movimento': rosto parado e pupilas paradas")
+    else:
+        print(f"  [FALHOU] 'reduzir movimento' ignorado: {parado}")
+        falhas += 1
+
+    # 6. E, parado, o chat continua funcionando?
+    #
+    # Respeitar o ajuste nao pode custar funcionalidade: quem pediu menos
+    # movimento tem de conseguir usar o assistente igual.
+    await pagina.click('button[aria-label*="assistente" i]')
+    await pagina.wait_for_timeout(400)
+    abriu_parado = await pagina.evaluate(
+        """() => !!document.querySelector('[role="dialog"]')"""
+    )
+    await pagina.keyboard.press("Escape")
+    await pagina.wait_for_timeout(400)
+    fechou_parado = await pagina.evaluate(
+        """() => !document.querySelector('[role="dialog"]')"""
+    )
+
+    if abriu_parado and fechou_parado:
+        print("  [ok] com 'reduzir movimento': o chat continua abrindo e fechando")
+    else:
+        print(f"  [FALHOU] chat parado: abriu={abriu_parado}, fechou={fechou_parado}")
+        falhas += 1
+
+    await pagina.emulate_media(reduced_motion="no-preference")
+
     return falhas
 
 

@@ -1,3 +1,238 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ==========================================================================
+   ANIMAÇÕES
+
+   Ficam aqui, e não no tailwind.config.js, porque pertencem a três
+   componentes específicos (o rosto do assistente, a marca e a caixa do chat)
+   e não são utilitários que se reaproveitem pelo site.
+
+   REGRA GERAL, LOGO NO FIM DESTE ARQUIVO
+   --------------------------------------
+   Tudo aqui para de se mexer quando o sistema pede movimento reduzido. Há
+   quem sinta enjoo, tontura ou enxaqueca com animação; num site que audita
+   acessibilidade, ignorar isso seria contraditório. A regra está no fim do
+   arquivo, depois de todas as animações, para valer sobre todas elas.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   O ROSTO DO ASSISTENTE
+   -------------------------------------------------------------------------- */
+
+/* As peças que não pertencem à cara atual ficam invisíveis, e não removidas:
+   trocar de expressão passa a ser mudar uma opacidade, sem o navegador ter de
+   redesenhar nada. */
+.rosto-olhos-felizes,
+.rosto-olhos-fechados,
+.rosto-boca-aberta,
+.rosto-boca-o,
+.rosto-boca-linha {
+  opacity: 0;
+}
+
+.rosto-bochecha {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.rosto-sobrancelha {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.22s ease-out;
+}
+
+.rosto-olho {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+[data-pupila] {
+  transition: transform 0.13s ease-out;
+}
+
+/* respiração de fundo, discreta o bastante para não distrair */
+.rosto {
+  animation: rosto-respira 3.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes rosto-respira {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.04); }
+}
+
+/* duas piscadas a cada volta, como um olho de verdade */
+@keyframes rosto-pisca {
+  0%, 88%, 100% { transform: scaleY(1); }
+  90%           { transform: scaleY(0.08); }
+  92%           { transform: scaleY(1); }
+  94%           { transform: scaleY(0.08); }
+  96%           { transform: scaleY(1); }
+}
+
+.rosto[data-estado='parado'] .rosto-olho {
+  animation: rosto-pisca 4.6s ease-in-out infinite;
+}
+
+/* ---- contente ---- */
+.rosto[data-estado='feliz'] .rosto-olhos-abertos { opacity: 0; }
+.rosto[data-estado='feliz'] .rosto-olhos-felizes { opacity: 1; }
+.rosto[data-estado='feliz'] .rosto-boca-normal   { opacity: 0; }
+.rosto[data-estado='feliz'] .rosto-boca-aberta   { opacity: 1; }
+.rosto[data-estado='feliz'] .rosto-bochecha      { opacity: 0.42; }
+.rosto[data-estado='feliz'] .rosto-sobrancelha   { transform: translateY(-1.6px); }
+
+/* ---- pensando (a IA está montando a resposta) ---- */
+.rosto[data-estado='pensando'] .rosto-boca-normal { opacity: 0; }
+.rosto[data-estado='pensando'] .rosto-boca-linha  { opacity: 1; }
+.rosto[data-estado='pensando'] .rosto-sobrancelha { transform: translateY(-1px) rotate(-6deg); }
+
+/* ---- tchau (no clique que fecha) ---- */
+.rosto[data-estado='tchau'] .rosto-olhos-abertos  { opacity: 0; }
+.rosto[data-estado='tchau'] .rosto-olhos-fechados { opacity: 1; }
+.rosto[data-estado='tchau'] .rosto-boca-normal    { opacity: 0; }
+.rosto[data-estado='tchau'] .rosto-boca-o         { opacity: 1; }
+
+/* sobrancelhas sobem e bochechas aparecem também ao passar o mouse */
+.grupo-assistente:hover .rosto-sobrancelha { transform: translateY(-1.5px); }
+.grupo-assistente:hover .rosto-bochecha    { opacity: 0.3; }
+
+/* reação ao clique que abre: um pulo curto */
+@keyframes rosto-pula {
+  0%   { transform: translateY(0) scale(1); }
+  30%  { transform: translateY(-5px) scale(1.06); }
+  55%  { transform: translateY(0) scale(0.96); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+/* reação ao clique que fecha: uma balançada de cabeça */
+@keyframes rosto-acena {
+  0%, 100% { transform: rotate(0); }
+  25%      { transform: rotate(-13deg); }
+  60%      { transform: rotate(10deg); }
+  85%      { transform: rotate(-4deg); }
+}
+
+.rosto[data-estado='feliz'] { animation: rosto-pula 0.46s cubic-bezier(0.3, 0.8, 0.4, 1); }
+.rosto[data-estado='tchau'] { animation: rosto-acena 0.6s ease-in-out; }
+
+/* --------------------------------------------------------------------------
+   A CAIXA DO CHAT
+
+   Ela cresce a partir do canto de baixo à direita -- de dentro do botão, e não
+   do nada -- passa 2% do tamanho final e volta. É esse excesso que dá a
+   sensação de peso; sem ele a caixa parece surgir colada.
+   -------------------------------------------------------------------------- */
+@keyframes caixa-entra {
+  0%   { opacity: 0; transform: translateY(16px) scale(0.84); }
+  62%  { opacity: 1; transform: translateY(-4px) scale(1.025); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes caixa-sai {
+  0%   { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(12px) scale(0.86); }
+}
+
+.caixa-entra {
+  transform-origin: bottom right;
+  animation: caixa-entra 0.34s cubic-bezier(0.22, 1.1, 0.36, 1);
+}
+
+.caixa-sai {
+  transform-origin: bottom right;
+  animation: caixa-sai 0.2s ease-in forwards;
+}
+
+/* cada mensagem entra subindo -- vale para as que chegam depois, também */
+@keyframes balao-entra {
+  0%   { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.balao-entra { animation: balao-entra 0.3s ease-out both; }
+
+/* --------------------------------------------------------------------------
+   A MARCA
+   -------------------------------------------------------------------------- */
+.marca-i {
+  position: relative;
+  display: inline-block;
+}
+
+/* O losango sobre o "ı".
+
+   O 0.14em nao foi chutado. Medindo a fonte do site pelo canvas, a tinta do
+   "ı" comeca a 0.425em do topo da caixa da letra e a do "A" a 0.225em. O
+   losango tem 0.19em de lado, mas esta girado 45 graus -- entao ele ocupa
+   0.19 x raiz(2) = 0.27em de altura, meio em cima e meio embaixo da caixa.
+   Pondo o topo em 0.14em, a ponta de baixo para a 0.055em do "ı" e a de cima
+   fica um pouco acima da altura das maiusculas, que e onde mora o pingo de um
+   "i" de verdade.
+
+   Tudo em `em` para a marca poder aparecer em outro tamanho sem recalcular --
+   mas depende de `line-height: 1` (o `leading-none` do componente), porque e
+   dele que sai a altura da caixa. */
+.marca-pingo {
+  position: absolute;
+  left: 50%;
+  top: 0.14em;
+  width: 0.19em;
+  height: 0.19em;
+  margin-left: -0.095em;
+  background: currentColor;
+  transform: rotate(45deg);
+  transform-origin: center;
+}
+
+.marca-lab > span { display: inline-block; }
+
+@keyframes marca-pingo-gira {
+  0%   { transform: rotate(45deg) scale(1); }
+  55%  { transform: rotate(225deg) scale(1.22); }
+  100% { transform: rotate(405deg) scale(1); }
+}
+
+@keyframes marca-acende {
+  0%   { opacity: 0.25; transform: translateY(0); }
+  45%  { opacity: 1;    transform: translateY(-0.07em); }
+  100% { opacity: 1;    transform: translateY(0); }
+}
+
+.marca-tocando .marca-pingo {
+  animation: marca-pingo-gira 1s cubic-bezier(0.5, 0.05, 0.25, 1);
+}
+
+/* O "Lab" só começa quando o giro está terminando: as duas coisas em
+   sequência, e não disputando a atenção uma da outra. */
+.marca-tocando .marca-lab > span {
+  animation: marca-acende 0.5s ease-out both;
+  animation-delay: 0.42s;
+}
+.marca-tocando .marca-lab > span:nth-child(2) { animation-delay: 0.51s; }
+.marca-tocando .marca-lab > span:nth-child(3) { animation-delay: 0.6s; }
+
+/* ==========================================================================
+   MOVIMENTO REDUZIDO
+
+   Vale sobre tudo o que está acima, e sobre qualquer transição do Tailwind.
+   As expressões do rosto continuam funcionando -- elas são opacidade, não
+   movimento --, então o assistente segue reagindo ao clique e ao fechar; ele
+   só deixa de se mexer.
+
+   O `!important` aqui é proposital: esta regra tem de ganhar de qualquer
+   animação declarada em qualquer lugar, inclusive das que vierem depois.
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
-import { Bot, Check, Copy, Send, Sparkles, X } from 'lucide-react'
+import { Bot, Check, Copy, Send, X } from 'lucide-react'
+import AssistenteRosto from './AssistenteRosto'
 import { PrismLight as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import markup from 'react-syntax-highlighter/dist/esm/languages/prism/markup'
@@ -93,6 +94,55 @@ export default function ChatWidget({
   const botaoAbrirRef = useRef(null)
   const jaMontou = useRef(false)
 
+  // A cara que o assistente faz por um instante, depois de um clique. Volta
+  // sozinha ao normal -- por isso é estado com prazo, e não um estado fixo.
+  const [reacao, setReacao] = useState(null)
+
+  // A caixa continua no documento enquanto encolhe. Sem isso não haveria o
+  // que animar na saída: o React a tiraria da tela no mesmo instante.
+  const [saindo, setSaindo] = useState(false)
+
+  useEffect(() => {
+    if (!reacao) return undefined
+    const relogio = setTimeout(() => setReacao(null), reacao === 'tchau' ? 620 : 780)
+    return () => clearTimeout(relogio)
+  }, [reacao])
+
+  useEffect(() => {
+    if (!saindo) return undefined
+    const relogio = setTimeout(() => setSaindo(false), 200)
+    return () => clearTimeout(relogio)
+  }, [saindo])
+
+  /*
+    Fechar passa por aqui, sempre.
+
+    São três caminhos que fecham o chat -- o botão flutuante, o X do cabeçalho
+    e a tecla Esc -- e todos precisam disparar a mesma saída: a despedida do
+    rosto e o encolhimento da caixa. Deixar cada um chamando `setChatAberto`
+    direto faria a caixa sumir seca em dois dos três.
+  */
+  const fecharChat = () => {
+    setSaindo(true)
+    setReacao('tchau')
+    setChatAberto(false)
+  }
+
+  const abrirChat = () => {
+    setReacao('feliz')
+    setChatAberto(true)
+  }
+
+  /*
+    Que cara ele faz agora.
+
+    A ordem importa: "pensando" ganha de tudo, porque enquanto a IA trabalha é
+    isso que a pessoa precisa ver. A reação do clique vem depois, e some
+    sozinha. No resto do tempo ele fica parado -- que é a única cara que segue
+    o ponteiro.
+  */
+  const estadoDoRosto = chatCarregando ? 'pensando' : (reacao || 'parado')
+
   // Ao abrir o chat, o foco continuava no botao flutuante: quem navega por
   // teclado abria o painel e nao ia para lugar nenhum. Ao fechar, o foco
   // voltava para o inicio da pagina, obrigando a percorrer tudo de novo.
@@ -120,20 +170,27 @@ export default function ChatWidget({
     if (!chatAberto) return
 
     const aoTeclar = (evento) => {
-      if (evento.key === 'Escape') setChatAberto(false)
+      if (evento.key === 'Escape') fecharChat()
     }
 
     window.addEventListener('keydown', aoTeclar)
     return () => window.removeEventListener('keydown', aoTeclar)
-  }, [chatAberto, setChatAberto])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatAberto])
 
   return (
     <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end font-sans">
-      {chatAberto && (
+      {(chatAberto || saindo) && (
         <div
           role="dialog"
           aria-label="Assistente de acessibilidade"
-          className="mb-4 flex h-[540px] w-[min(calc(100vw-2rem),400px)] flex-col overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl"
+          // Enquanto encolhe, a caixa ainda está na tela mas já não é mais
+          // alcançável: o foco já voltou para o botão, e tabular de volta
+          // para dentro de algo que está saindo seria confuso.
+          inert={saindo || undefined}
+          className={`mb-4 flex h-[540px] w-[min(calc(100vw-2rem),400px)] flex-col overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl ${
+            saindo ? 'caixa-sai' : 'caixa-entra'
+          }`}
         >
           <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3">
             <div className="flex items-center gap-3">
@@ -154,7 +211,7 @@ export default function ChatWidget({
             </div>
             <button
               type="button"
-              onClick={() => setChatAberto(false)}
+              onClick={fecharChat}
               className="rounded-md p-2 text-slate-500 dark:text-slate-400 transition hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100"
               aria-label="Fechar assistente"
             >
@@ -179,7 +236,7 @@ export default function ChatWidget({
             {mensagens.map((msg, index) => (
               <div
                 key={index}
-                className={`max-w-[92%] rounded-lg border p-3 text-sm shadow-sm ${
+                className={`balao-entra max-w-[92%] rounded-lg border p-3 text-sm shadow-sm ${
                   msg.autor === 'ia'
                     ? 'self-start border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200'
                     : 'self-end border-blue-700 bg-blue-700 text-white'
@@ -238,19 +295,22 @@ export default function ChatWidget({
         </div>
       )}
 
+      {/*
+        O botão agora mostra o rosto o tempo todo, inclusive com o chat aberto
+        -- antes ele virava um "X". Quem fecha pelo botão continua tendo o quê
+        clicar, o `aria-label` diz o que o clique faz, e a caixa tem o seu
+        próprio X no cabeçalho. Em troca, o assistente pode se despedir na
+        saída, que é o momento em que ele tem mais graça.
+      */}
       <button
         ref={botaoAbrirRef}
         type="button"
         aria-expanded={chatAberto}
-        onClick={() => setChatAberto(!chatAberto)}
-        className={`flex h-14 w-14 items-center justify-center rounded-full border shadow-xl transition ${
-          chatAberto
-            ? 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
-            : 'border-blue-700 bg-blue-700 text-white hover:bg-blue-800'
-        }`}
+        onClick={() => (chatAberto ? fecharChat() : abrirChat())}
+        className="grupo-assistente flex h-14 w-14 items-center justify-center rounded-full border border-blue-700 bg-blue-700 text-white shadow-xl transition hover:bg-blue-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950"
         aria-label={chatAberto ? 'Fechar assistente IA' : 'Abrir assistente IA'}
       >
-        {chatAberto ? <X size={22} aria-hidden="true" /> : <Sparkles size={22} aria-hidden="true" />}
+        <AssistenteRosto estado={estadoDoRosto} seguirPonteiro={!chatAberto} />
       </button>
     </div>
   )
