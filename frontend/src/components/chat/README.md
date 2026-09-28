@@ -7,7 +7,7 @@
 > `react-textarea-autosize` e `@phosphor-icons/react` tambem nao estao instaladas.
 >
 > **Como o chat funciona de verdade hoje:** um unico componente,
-> `frontend/src/components/ChatWidget.jsx` (157 linhas), recebendo todo o estado por props
+> `frontend/src/components/ChatWidget.jsx` (317 linhas), recebendo todo o estado por props
 > direto do `App.jsx`, que fala com o backend via `axios.post('/chat')`.
 >
 > O conteudo abaixo continua valendo como **desenho de destino** caso o chat cresca a ponto de

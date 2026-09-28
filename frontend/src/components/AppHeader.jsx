@@ -1,4 +1,4 @@
-import { Download, Moon, Settings, Sun } from 'lucide-react'
+import { Download, Moon, Sun } from 'lucide-react'
 
 import Marca from './Marca'
 
@@ -45,29 +45,29 @@ export default function AppHeader({ onSoon, escuro, alternarTema }) {
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => onSoon('Configuracoes')}
-            className="inline-flex items-center gap-2 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2.5 py-2 sm:px-3 text-sm font-medium text-slate-700 dark:text-slate-300 transition hover:border-slate-400 dark:hover:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"
-          >
-            <Settings size={16} aria-hidden="true" />
-            {/*
-              No celular fica so o icone.
+          {/*
+            O botao "Configuracoes" saiu daqui.
 
-              Com as duas palavras escritas, a barra de cima tomava quase 300
-              dos 390px de um telefone e a marca era espremida ate sumir. O
-              texto continua no documento -- `sr-only` esconde dos olhos, nao
-              do leitor de tela --, entao o botao segue tendo nome para quem
-              navega por audio. A partir do tablet ele reaparece.
-            */}
-            <span className="sr-only sm:not-sr-only">Configuracoes</span>
-          </button>
+            Ele nao abria nada: so mostrava um aviso de "em breve". A ideia foi
+            abandonada pelo dono do projeto, e um botao que existe para avisar
+            que nao existe e pior que botao nenhum -- numa demonstracao, alguem
+            clica e a impressao que fica e de coisa pela metade.
+          */}
           <button
             type="button"
             onClick={() => onSoon('Baixar app')}
             className="inline-flex items-center gap-2 rounded-md bg-slate-950 px-2.5 py-2 sm:px-3 text-sm font-medium text-white transition hover:bg-slate-800"
           >
             <Download size={16} aria-hidden="true" />
+            {/*
+              No celular fica so o icone.
+
+              Com as palavras escritas, a barra de cima tomava quase 300 dos
+              390px de um telefone e a marca era espremida ate sumir. O texto
+              continua no documento -- `sr-only` esconde dos olhos, nao do
+              leitor de tela --, entao o botao segue tendo nome para quem navega
+              por audio. A partir do tablet ele reaparece.
+            */}
             <span className="sr-only sm:not-sr-only">App em breve</span>
           </button>
         </nav>
