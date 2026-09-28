@@ -277,6 +277,51 @@ def test_o_fallback_dinamico_so_entra_depois_dos_configurados(monkeypatch):
     assert tentados[-1] == "gemini-3.0-flash"
 
 
+def test_resposta_vazia_do_modelo_nao_vira_balao_em_branco(monkeypatch):
+    """
+    O Gemini pode responder com texto vazio sem que isso seja erro: o filtro de
+    seguranca cortou, a resposta bateu no limite de tamanho, ou o modelo
+    simplesmente nao produziu nada.
+
+    Antes isso seguia direto para a tela -- um balao em branco, sem explicacao
+    nenhuma -- e, pior, era gravado no cache: a mesma pergunta continuaria
+    respondendo vazio pelas horas seguintes.
+    """
+    import services.ai_service as ia
+
+    class RespostaVazia:
+        text = "   "
+        prompt_feedback = None
+
+    gravado = []
+
+    class CacheFalso:
+        def find_one(self, _filtro):
+            return None
+
+        def insert_one(self, documento):
+            gravado.append(documento)
+
+    async def devolve_vazio(_modelo, _prompt):
+        return RespostaVazia()
+
+    monkeypatch.setattr(ia, "API_KEY", "chave-de-teste")
+    monkeypatch.setattr(ia, "chamar_api_gemini_async", devolve_vazio)
+    monkeypatch.setattr(ia, "obter_colecao_cache_ia", CacheFalso)
+
+    resposta = asyncio.run(ia.gerar_resposta_chat("pergunta qualquer"))
+
+    assert resposta["status"] == "erro"
+    assert resposta["mensagem"].strip() != ""
+    assert gravado == [], "resposta vazia nao pode ir para o cache"
+
+    # E a mensagem continua sendo para gente, nao para programador.
+    for jargao in ["none", "null", "traceback", "gemini", "token"]:
+        assert jargao not in resposta["mensagem"].lower(), (
+            f"a mensagem vaza o jargao '{jargao}'"
+        )
+
+
 def test_quando_nem_a_descoberta_salva_a_resposta_e_amigavel(monkeypatch):
     import services.ai_service as ia
 

@@ -90,6 +90,7 @@ class Settings:
     ai_provider: str
     gemini_api_key: str
     gemini_modelos: List[str]
+    gemini_timeout_ms: int
 
     # Análise / Playwright
     analysis_timeout_ms: int
@@ -139,6 +140,13 @@ settings = Settings(
 
     ai_provider=_get_env("AI_PROVIDER", "gemini"),
     gemini_api_key=_get_env("GEMINI_API_KEY", ""),
+    # Teto para uma resposta da IA.
+    #
+    # Sem isto nao havia teto nenhum: se o Gemini parasse de responder sem
+    # fechar a conexao, o pedido ficava pendurado para sempre -- a conversa
+    # girando na tela e uma thread do servidor presa junto. 30 segundos e folga
+    # larga para uma resposta que normalmente leva de 2 a 5.
+    gemini_timeout_ms=_get_env_int("GEMINI_TIMEOUT_MS", 30000),
     gemini_modelos=_get_env_list(
         "GEMINI_MODELOS",
         "gemini-2.5-flash,gemini-2.5-flash-lite,gemini-2.0-flash"

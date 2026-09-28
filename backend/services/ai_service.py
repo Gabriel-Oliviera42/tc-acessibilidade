@@ -4,6 +4,7 @@ import time
 from datetime import datetime, timezone, timedelta
 
 from google import genai
+from google.genai import types
 from tenacity import (
     retry,
     wait_random_exponential,
@@ -20,7 +21,20 @@ logger = get_logger("IA")
 
 API_KEY = settings.gemini_api_key
 
-client = genai.Client(api_key=API_KEY) if API_KEY else None
+# O `timeout` nao e detalhe de configuracao: sem ele o SDK espera para sempre.
+#
+# Se o Gemini parasse de responder sem fechar a conexao -- rede ruim, incidente
+# do lado deles --, o pedido ficava pendurado indefinidamente: a conversa
+# girando na tela de quem perguntou, e uma thread do servidor presa junto. Nao
+# havia teto em lugar nenhum do caminho do chat.
+client = (
+    genai.Client(
+        api_key=API_KEY,
+        http_options=types.HttpOptions(timeout=settings.gemini_timeout_ms),
+    )
+    if API_KEY
+    else None
+)
 
 MODELOS_PERMITIDOS = settings.gemini_modelos
 
@@ -361,13 +375,40 @@ async def gerar_resposta_chat(mensagem_usuario: str) -> dict:
 
     modelo_utilizado, response = tentativa
 
+    # Resposta vazia e um final possivel, e nao e erro do ponto de vista da API.
+    #
+    # O Gemini devolve texto vazio quando o filtro de seguranca corta a
+    # resposta, quando ela bate no limite de tamanho no meio, ou quando o
+    # modelo simplesmente nao produz nada. `response.text` vira None ou "", e
+    # isso seguia direto para a tela: um balao em branco, sem explicacao, e --
+    # pior -- gravado no cache, fazendo a mesma pergunta responder vazio pelas
+    # proximas horas.
+    texto = (getattr(response, "text", None) or "").strip()
+
+    if not texto:
+        motivo = getattr(
+            getattr(response, "prompt_feedback", None), "block_reason", None
+        )
+        logger.warning(
+            f"O modelo {modelo_utilizado} devolveu resposta vazia "
+            f"(motivo: {motivo or 'nao informado'}). Nada sera gravado no cache."
+        )
+
+        return {
+            "status": "erro",
+            "mensagem": (
+                "O assistente nao conseguiu responder a esta pergunta. "
+                "Tente escrever de outro jeito."
+            ),
+        }
+
     if colecao_cache_ia is not None:
         try:
             await asyncio.to_thread(
                 colecao_cache_ia.insert_one,
                 {
                     "mensagem": mensagem_usuario,
-                    "resposta": response.text,
+                    "resposta": texto,
                     "modelo": modelo_utilizado,
                     # Guardado em UTC porque o índice de expiração do MongoDB
                     # compara com o relógio dele, em UTC. Com data em -03:00 o
@@ -383,5 +424,5 @@ async def gerar_resposta_chat(mensagem_usuario: str) -> dict:
     return {
         "status": "sucesso",
         "modelo_utilizado": modelo_utilizado,
-        "dados": response.text,
+        "dados": texto,
     }

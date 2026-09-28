@@ -322,7 +322,15 @@ function App() {
     setChatCarregando(true)
 
     try {
-      const response = await axios.post('/chat', { mensagem: textoUsuario })
+      // O teto aqui e maior que o do servidor (30s) de proposito: assim, numa
+      // demora do Gemini, quem responde e o backend, com a mensagem amigavel
+      // dele. Este timeout e a rede de baixo -- para o caso de a resposta nem
+      // chegar a sair do servidor.
+      const response = await axios.post(
+        '/chat',
+        { mensagem: textoUsuario },
+        { timeout: 45000 }
+      )
       const respostaDaIA = response.data.resposta
 
       // O backend ja manda a mensagem escrita para o usuario final. Colar um
