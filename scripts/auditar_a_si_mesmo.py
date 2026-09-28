@@ -308,6 +308,14 @@ async def auditar(endereco: str, tema: str = "claro") -> int:
     """
     total_de_violacoes = 0
 
+    # Telas que a auditoria NAO conseguiu medir.
+    #
+    # Sao diferentes de violacao: violacao e um defeito que achamos; isto e um
+    # defeito que talvez exista e nao chegamos a procurar. Contar separado
+    # importa porque o fim do relatorio nao pode dizer "nenhuma violacao"
+    # quando metade das telas nem abriu -- esse numero vai para a defesa.
+    telas_nao_medidas = []
+
     async with async_playwright() as p:
         navegador = await p.chromium.launch()
 
@@ -369,8 +377,42 @@ async def auditar(endereco: str, tema: str = "claro") -> int:
                 # O formulario compacto so existe na tela de relatorio, entao
                 # ele e o sinal confiavel de que a troca de tela aconteceu.
                 await pagina.wait_for_selector("#url-analise-compacta", timeout=120000)
-                await pagina.wait_for_selector("article", timeout=120000)
+
+                # A analise deu certo, ou parou com erro?
+                #
+                # Ja aconteceu de ela falhar no meio da auditoria -- por limite
+                # de uso, ou porque o site alvo estava fora do ar -- e a
+                # auditoria nao perceber: ela ficava dois minutos esperando um
+                # cartao de problema que nunca ia aparecer, desistia com um
+                # aviso discreto no meio da saida, e as telas seguintes eram
+                # puladas em silencio. O relatorio final saia com um numero
+                # errado, e numero errado e pior que numero nenhum -- ele vai
+                # parar na defesa.
+                #
+                # Esperar QUALQUER UM dos dois -- o primeiro cartao de problema
+                # ou o aviso de erro -- resolve as duas coisas: descobre a
+                # falha na hora e diz o que a tela dizia.
+                #
+                # Nao da para esperar so pela faixa de aviso: ela tambem aparece
+                # enquanto a analise corre, dizendo "Status da analise". Quem
+                # separa uma coisa da outra e o titulo "Analise interrompida",
+                # que so existe no erro.
+                await pagina.wait_for_function(
+                    """() => Boolean(
+                        document.querySelector('article')
+                        || [...document.querySelectorAll('section[aria-live] p')]
+                             .some(p => p.textContent.includes('Analise interrompida'))
+                    )""",
+                    timeout=120000,
+                )
                 await pagina.wait_for_timeout(1200)
+
+                if await pagina.locator("article").count() == 0:
+                    aviso = await pagina.locator("section[aria-live='polite']").inner_text()
+                    raise RuntimeError(
+                        "a analise nao produziu relatorio, entao auditar esta tela "
+                        f"seria enganoso. A tela diz: {' '.join(aviso.split())[:140]}"
+                    )
 
                 quantos = await pagina.locator("article").count()
                 total_de_violacoes += relatar(
@@ -380,6 +422,7 @@ async def auditar(endereco: str, tema: str = "claro") -> int:
             except Exception as erro:
                 print()
                 print(f"  [aviso] Nao consegui chegar na tela de relatorio: {erro}")
+                telas_nao_medidas.append("relatorio")
                 print("          O backend esta rodando na porta 8000?")
 
             # 4. Painel do site aberto, com a foto e os retangulos.
@@ -413,6 +456,7 @@ async def auditar(endereco: str, tema: str = "claro") -> int:
                 )
             except Exception as erro:
                 print(f"  [aviso] Nao consegui abrir o painel do site: {erro}")
+                telas_nao_medidas.append("painel do site")
 
             # 5. Chat aberto, COM uma resposta que tem bloco de codigo.
             #
@@ -439,6 +483,7 @@ async def auditar(endereco: str, tema: str = "claro") -> int:
                 )
             except Exception as erro:
                 print(f"  [aviso] Nao consegui abrir o chat: {erro}")
+                telas_nao_medidas.append("chat")
 
             # 6. O que o AxeCore nao alcanca. Recarrega para comecar do zero.
             await pagina.goto(endereco, wait_until="load", timeout=30000)
@@ -450,14 +495,29 @@ async def auditar(endereco: str, tema: str = "claro") -> int:
 
     print()
     print("=" * 74)
-    if total_de_violacoes == 0:
+    if telas_nao_medidas:
+        print()
+        print(f"  ATENCAO: {len(telas_nao_medidas)} tela(s) nao chegaram a ser medidas:")
+        for nome in telas_nao_medidas:
+            print(f"    - {nome}")
+        print()
+        print("  O resultado abaixo vale so para as telas que abriram. Nao use")
+        print("  este numero como se fosse a auditoria completa.")
+        print()
+
+    if total_de_violacoes == 0 and not telas_nao_medidas:
         print("  RESULTADO: nenhuma violacao e nenhuma falha de teclado.")
+    elif total_de_violacoes == 0:
+        print("  RESULTADO: nenhuma violacao NAS TELAS MEDIDAS -- auditoria incompleta.")
     else:
         print(f"  RESULTADO: {total_de_violacoes} problema(s) encontrado(s).")
     print("=" * 74)
     print()
 
-    return 0 if total_de_violacoes == 0 else 1
+    # Auditoria incompleta tambem sai com erro: se ela rodar num gancho de
+    # commit ou num script de deploy, "nao consegui medir" nao pode passar como
+    # se fosse "esta tudo certo".
+    return 0 if (total_de_violacoes == 0 and not telas_nao_medidas) else 1
 
 
 async def auditar_os_dois_temas(endereco: str) -> int:
