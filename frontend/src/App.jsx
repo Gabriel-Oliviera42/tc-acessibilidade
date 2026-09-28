@@ -80,6 +80,9 @@ function App() {
   const [carregando, setCarregando] = useState(false)
   const [erroBackend, setErroBackend] = useState(null)
   const [statusAnalise, setStatusAnalise] = useState('')
+  // Quando a analise comecou, para a faixa de status poder contar os
+  // segundos. `null` quer dizer que nao ha analise em andamento.
+  const [analiseComecouEm, setAnaliseComecouEm] = useState(null)
   const [avisoInterface, setAvisoInterface] = useState('')
   const [erroDeCampo, setErroDeCampo] = useState('')
   const [ticketAtual, setTicketAtual] = useState(null)
@@ -184,7 +187,13 @@ function App() {
     setCarregando(true)
     setErroBackend(null)
     setResultado(null)
-    setStatusAnalise('Enviando URL para analise...')
+    setAnaliseComecouEm(Date.now())
+    // Esta frase fica na tela ate o backend mandar a proxima. No servidor isso
+    // dura um piscar de olhos; na maquina local, onde a analise roda dentro do
+    // proprio pedido, ela dura a analise inteira -- entao precisa ser verdade
+    // nos dois casos. A anterior dizia "Enviando URL para analise...", o que
+    // fazia parecer travado enquanto o trabalho todo acontecia.
+    setStatusAnalise('Analisando o site. Isso leva alguns segundos.')
 
     try {
       const response = await axios.post(
@@ -269,6 +278,10 @@ function App() {
         cancelarAnaliseRef.current = null
         setCarregando(false)
         setStatusAnalise('')
+        // Para o relogio da faixa de status. Sem isto ele continuaria contando
+        // depois de a analise ter acabado -- um setInterval vivo pelo resto da
+        // visita, re-renderizando a cada segundo a toa.
+        setAnaliseComecouEm(null)
       }
     }
   }
@@ -411,10 +424,34 @@ function App() {
               />
             </section>
 
+            {/*
+              O titulo da pagina quando ainda nao ha relatorio.
+
+              Com resultado, quem faz o <h1> e o AnalysisSummary: e o titulo do
+              site analisado. Sem resultado -- analise em andamento, ou que
+              falhou -- o AnalysisSummary nao desenha nada, e a tela ficava sem
+              nenhum <h1>. Uma pagina sem titulo de nivel um deixa quem usa
+              leitor de tela sem saber onde chegou, e e violacao da regra
+              `page-has-heading-one` do proprio AxeCore.
+
+              Passou despercebido ate agora porque a auditoria so olhava telas
+              que tinham dado certo. Agora ela audita a tela de erro tambem.
+
+              `sr-only`: nao ha relatorio nenhum para anunciar na tela: o titulo
+              existe para dar nome a pagina, nao para ocupar espaco.
+            */}
+            {!resultado && (
+              <h1 className="sr-only">Relatorio de acessibilidade</h1>
+            )}
+
             <AnalysisSummary resultado={resultado} contagem={contagem} />
 
             <div className="mt-5">
-              <AnalysisStatus statusAnalise={statusAnalise} erroBackend={erroBackend} />
+              <AnalysisStatus
+                statusAnalise={statusAnalise}
+                erroBackend={erroBackend}
+                desde={analiseComecouEm}
+              />
             </div>
 
             {/*
