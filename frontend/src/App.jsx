@@ -14,18 +14,34 @@ import { CheckCircle2, ListChecks, WandSparkles } from 'lucide-react'
 
 // Quanto tempo, no maximo, vale a pena continuar perguntando "ja acabou?".
 //
-// O limite do servidor para uma tarefa e de 150 segundos. O teto abaixo da
-// cerca de 3 minutos e meio de espera: folga suficiente para uma analise lenta
-// que ainda esta viva, e curto o bastante para nao deixar ninguem olhando uma
-// tela girando quando o trabalhador morreu.
-const MAX_TENTATIVAS = 60
+// O limite do servidor para uma tarefa e de 150 segundos. As 70 tentativas
+// abaixo, com os intervalos de `intervaloDaTentativa`, dao cerca de 3 minutos
+// e meio de espera: folga suficiente para uma analise lenta que ainda esta
+// viva, e curto o bastante para nao deixar ninguem olhando uma tela girando
+// quando o trabalhador morreu.
+const MAX_TENTATIVAS = 70
 
 // O intervalo comeca curto, para uma analise rapida terminar rapido na tela, e
 // vai aumentando, para nao martelar o servidor durante uma analise longa.
 function intervaloDaTentativa(tentativa) {
-  if (tentativa < 5) return 1000
-  if (tentativa < 15) return 2000
-  return 4000
+  // A primeira pergunta sai na hora. Antes ela tambem esperava um segundo, e
+  // esse segundo era desperdicio puro.
+  if (tentativa === 0) return 0
+
+  // Os primeiros cinco segundos sao perguntados de 400 em 400ms.
+  //
+  // Uma analise inteira leva de 3 a 5 segundos, e o relatorio fica pronto
+  // antes disso -- por volta dos 2,4s, antes da foto. Perguntando so de
+  // segundo em segundo, a lista podia ficar ate um segundo inteiro pronta no
+  // servidor sem aparecer na tela. Sao umas sete perguntas a mais, de 10ms
+  // cada; o ganho e maior que o custo.
+  if (tentativa < 12) return 400
+
+  // Passou disso, e analise demorada: vai espacando, para nao martelar o
+  // servidor enquanto alguem espera um site pesado.
+  if (tentativa < 25) return 1000
+  if (tentativa < 45) return 2500
+  return 5000
 }
 
 // setTimeout que respeita cancelamento: sem isto, cancelar uma analise ainda
@@ -229,12 +245,24 @@ function App() {
         const {
           estado,
           resultado: resultadoAnalise,
+          resultado_parcial: resultadoParcial,
           erro,
           mensagem,
           status,
         } = statusResponse.data
 
         setStatusAnalise(mensagem || status || 'Processando analise...')
+
+        // O relatorio chega antes da foto da pagina, e a foto leva mais de um
+        // segundo. Mostrar a lista agora deixa a tela util enquanto o resto
+        // termina -- e o painel do site comeca fechado mesmo, entao ninguem
+        // esta olhando a foto neste momento.
+        //
+        // A espera continua: o SUCCESS traz o mesmo resultado, ja com a
+        // captura, e substitui este.
+        if (resultadoParcial && estado === 'PROGRESS') {
+          setResultado(resultadoParcial)
+        }
 
         if (estado === 'SUCCESS') {
           if (resultadoAnalise?.status === 'erro' || resultadoAnalise?.error) {
@@ -499,6 +527,7 @@ function App() {
               <SitePreview
                 ticketId={ticketAtual}
                 captura={resultado?.captura}
+                aindaAnalisando={carregando}
                 problemas={problemasOrdenados}
                 erroSelecionado={erroSelecionado}
                 aoSelecionarMarca={setErroSelecionado}

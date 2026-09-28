@@ -11,6 +11,9 @@ para a fila e substituido por um dublê, e a chave da IA fica vazia por conta da
 fixture `ambiente_limpo` do conftest.
 """
 
+import threading
+import time
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -26,13 +29,16 @@ def cliente(monkeypatch):
     Zerar os limitadores entre testes e essencial: sem isso, o primeiro teste
     que estourasse o limite faria todos os seguintes falharem por tabela.
     """
-    class TarefaFalsa:
-        id = "ticket-de-teste-123"
+    # O dublê intercepta `apply_async`, e nao `delay`.
+    #
+    # Trocar a rota de `delay` para `apply_async` -- para poder escolher o
+    # ticket antes de a analise comecar -- fez este dublê deixar de pegar a
+    # chamada. Os testes passaram a rodar ANALISES DE VERDADE, abrindo Chromium
+    # de verdade, e a suite travou. Foi assim que o descuido apareceu.
+    def enfileirar_falso(*_args, **_kwargs):
+        return None
 
-    def enfileirar_falso(_url):
-        return TarefaFalsa()
-
-    monkeypatch.setattr(main.tarefa_analisar_site, "delay", enfileirar_falso)
+    monkeypatch.setattr(main.tarefa_analisar_site, "apply_async", enfileirar_falso)
 
     main.limitador_analises.limpar_tudo()
     main.limitador_chat.limpar_tudo()
@@ -64,8 +70,14 @@ def test_analisar_devolve_ticket(cliente):
     assert resposta.status_code == 200
 
     corpo = resposta.json()
-    assert corpo["ticket_id"] == "ticket-de-teste-123"
+
+    # O ticket e gerado pela propria API (um UUID), e nao mais devolvido pelo
+    # Celery: e conhecendo-o de antemao que da para responder na hora e deixar
+    # a analise correr atras.
+    import uuid
+
     assert corpo["estado"] == "RECEIVED"
+    assert uuid.UUID(corpo["ticket_id"])  # levanta se nao for um UUID valido
     assert corpo["mensagem"].strip() != ""
 
 
@@ -188,8 +200,8 @@ def test_pedido_bloqueado_nao_entra_na_fila(cliente, monkeypatch):
 
     monkeypatch.setattr(
         main.tarefa_analisar_site,
-        "delay",
-        lambda url: (enfileirados.append(url), TarefaFalsa())[1],
+        "apply_async",
+        lambda args=None, **_kwargs: (enfileirados.append((args or [None])[0]), TarefaFalsa())[1],
     )
 
     for _ in range(settings.rate_limit_analises):
@@ -326,11 +338,55 @@ def test_status_com_redis_fora_do_ar_responde_503_amigavel(cliente, monkeypatch)
         assert jargao not in mensagem, f"a mensagem vaza o jargao '{jargao}'"
 
 
+def test_modo_sem_fila_responde_na_hora(cliente, monkeypatch):
+    """
+    No modo sem fila, o POST nao pode esperar a analise terminar.
+
+    Sem Redis, `apply_async` nao enfileira: ele EXECUTA a analise ali mesmo. Se
+    for chamado direto no handler, o POST fica preso os 4 a 10 segundos da
+    analise inteira, e a tela passa esse tempo mostrando uma frase parada --
+    foi exatamente a reclamacao que originou esta mudanca.
+
+    Aqui a tarefa demora meio segundo de proposito. Se o POST voltar antes
+    disso, e porque ela esta correndo atras, como deve.
+    """
+    import dataclasses
+
+    comecou = threading.Event()
+    terminou = threading.Event()
+
+    def tarefa_lenta(*_args, **_kwargs):
+        comecou.set()
+        time.sleep(0.5)
+        terminou.set()
+
+    # `settings` e um dataclass congelado: nao da para trocar um campo dele.
+    # Trocamos o objeto inteiro por uma copia com o modo sem fila ligado.
+    monkeypatch.setattr(
+        main, "settings", dataclasses.replace(main.settings, executar_sem_fila=True)
+    )
+    monkeypatch.setattr(main.tarefa_analisar_site, "apply_async", tarefa_lenta)
+
+    inicio = time.monotonic()
+    resposta = analisar(cliente, ip="198.51.100.91")
+    demorou = time.monotonic() - inicio
+
+    assert resposta.status_code == 200
+    assert demorou < 0.3, (
+        f"o POST segurou a resposta por {demorou:.2f}s -- ele deveria devolver o "
+        "ticket na hora e deixar a analise correr atras"
+    )
+
+    # E a analise realmente comecou, em vez de ter sido esquecida.
+    assert comecou.wait(timeout=5), "a analise nem chegou a comecar"
+    assert terminou.wait(timeout=5), "a analise comecou mas nao terminou"
+
+
 def test_analisar_com_fila_fora_do_ar_responde_503_amigavel(cliente, monkeypatch):
-    def explodir(_url):
+    def explodir(*_args, **_kwargs):
         raise ConnectionError("Error 111 connecting to redis:6379")
 
-    monkeypatch.setattr(main.tarefa_analisar_site, "delay", explodir)
+    monkeypatch.setattr(main.tarefa_analisar_site, "apply_async", explodir)
 
     resposta = analisar(cliente, ip="198.51.100.77")
 

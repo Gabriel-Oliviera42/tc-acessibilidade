@@ -1,4 +1,6 @@
 import asyncio
+import uuid
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 
 from celery.result import AsyncResult
@@ -49,6 +51,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+
+# As vagas de analise do modo sem fila.
+#
+# Duas, de proposito: e quantas o worker de producao atende ao mesmo tempo.
+# Assim o comportamento local se parece com o do servidor tambem aqui -- a
+# terceira analise simultanea espera a vez, em vez de abrir um terceiro
+# Chromium dentro do processo da API.
+_executor_local = ThreadPoolExecutor(max_workers=2, thread_name_prefix="analise-local")
 
 
 # Um limitador para cada rota, porque os custos sao diferentes: analise gasta
@@ -270,18 +281,50 @@ async def solicitar_analise(req: AnaliseRequest, request: Request):
     if recusa is not None:
         return recusa
 
+    # O ticket e escolhido aqui, e nao devolvido pelo Celery.
+    #
+    # Parece um detalhe, e e o que permite responder na hora nos dois modos:
+    # sabendo o numero antes de a tarefa comecar, da para entregar o ticket e
+    # deixar a analise correr atras.
+    ticket_id = str(uuid.uuid4())
+
     try:
-        # `.delay()` fala com o Redis, e isso e uma espera de rede. Chamado
-        # direto aqui dentro, ele prende o laco de eventos: enquanto espera,
-        # NENHUM outro pedido e atendido -- nem o /analisar/status que o
-        # frontend usa para acompanhar, nem a foto da analise anterior.
-        #
-        # Com o Redis saudavel sao milissegundos e ninguem nota. O problema e
-        # justamente quando ele nao esta: a espera vira segundos, e a API
-        # inteira congela junto, em vez de so este pedido falhar.
-        #
-        # Em thread separada, o laco continua livre para atender o resto.
-        tarefa = await asyncio.to_thread(tarefa_analisar_site.delay, req.url)
+        if settings.executar_sem_fila:
+            # ----------------------------------------------------------------
+            # MODO SEM FILA (so desenvolvimento local)
+            #
+            # Sem Redis, `apply_async` nao enfileira nada: ele EXECUTA a analise
+            # ali mesmo, e so volta quando ela termina. Era isso que fazia o
+            # POST ficar preso de 4 a 10 segundos enquanto a tela mostrava uma
+            # frase parada -- e o que dava a impressao de travamento.
+            #
+            # Jogando a execucao para um punhado de threads, a resposta sai na
+            # hora e o frontend passa a acompanhar pelo mesmo /analisar/status
+            # de sempre. Nao ha rota nova nem registro proprio: o resultado e o
+            # progresso continuam saindo do AsyncResult, porque o Celery guarda
+            # os dois mesmo em modo eager (`task_store_eager_result`).
+            #
+            # Duas vagas, como o worker de producao: mais que isso seriam varios
+            # Chromium dentro do processo da API.
+            _executor_local.submit(
+                tarefa_analisar_site.apply_async,
+                args=[req.url],
+                task_id=ticket_id,
+            )
+        else:
+            # `.apply_async()` fala com o Redis, e isso e uma espera de rede.
+            # Chamado direto aqui dentro, ele prende o laco de eventos: enquanto
+            # espera, NENHUM outro pedido e atendido -- nem o /analisar/status
+            # que o frontend usa para acompanhar.
+            #
+            # Com o Redis saudavel sao milissegundos e ninguem nota. O problema
+            # e justamente quando ele nao esta: a espera vira segundos, e a API
+            # inteira congela junto, em vez de so este pedido falhar.
+            await asyncio.to_thread(
+                tarefa_analisar_site.apply_async,
+                args=[req.url],
+                task_id=ticket_id,
+            )
     except Exception as erro:
         return resposta_fila_indisponivel("POST /analisar", erro)
 
@@ -289,7 +332,7 @@ async def solicitar_analise(req: AnaliseRequest, request: Request):
         "estado": "RECEIVED",
         "codigo_status": "analise_enfileirada",
         "mensagem": "Analise recebida e colocada na fila.",
-        "ticket_id": tarefa.id,
+        "ticket_id": ticket_id,
     }
 
 
@@ -381,6 +424,17 @@ async def checar_status_analise(ticket_id: str):
             codigo_status=progresso.get("codigo_status", "analise_em_andamento"),
             mensagem=progresso.get("mensagem", "Processando analise de acessibilidade..."),
             etapa=progresso.get("etapa", "processando"),
+            # O relatorio fica pronto antes da foto da pagina, e a foto leva
+            # mais de um segundo. Mandar a lista assim que ela existe deixa a
+            # tela util enquanto o resto termina; o SUCCESS depois traz o
+            # resultado completo, ja com a captura.
+            #
+            # Quando ainda nao ha relatorio, o campo simplesmente nao vem.
+            **(
+                {"resultado_parcial": progresso["resultado_parcial"]}
+                if progresso.get("resultado_parcial")
+                else {}
+            ),
         )
 
     if estado_atual == "SUCCESS":

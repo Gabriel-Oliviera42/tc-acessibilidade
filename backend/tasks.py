@@ -62,11 +62,31 @@ def tarefa_analisar_site(self, url: str):
             },
         )
 
+    def publicar_relatorio(relatorio: dict) -> None:
+        """
+        Manda o relatorio para a tela antes de a foto ficar pronta.
+
+        Vai pelo mesmo canal do progresso -- e so mais um campo no `meta` --,
+        entao nao inventa rota nem estado novo. O frontend ve `resultado_parcial`,
+        mostra a lista na hora, e continua perguntando ate o SUCCESS trazer o
+        resultado completo, ja com a foto.
+        """
+        self.update_state(
+            state="PROGRESS",
+            meta={
+                "etapa": "relatorio_pronto",
+                "codigo_status": "relatorio_pronto",
+                "mensagem": "Relatorio pronto. Preparando a foto da pagina...",
+                "resultado_parcial": relatorio,
+            },
+        )
+
     try:
         resultado = rodar_corrotina(
             executar_analise_completa(
                 url,
                 ao_progredir=publicar_progresso,
+                ao_ter_relatorio=publicar_relatorio,
                 # O id da tarefa nomeia o arquivo da captura, e e o mesmo
                 # ticket que o frontend usa para pedir a imagem depois.
                 ticket_id=self.request.id or "",

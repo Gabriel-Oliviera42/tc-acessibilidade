@@ -52,6 +52,7 @@ export default function SitePreview({
   problemas,
   erroSelecionado,
   aoSelecionarMarca,
+  aindaAnalisando = false,
 }) {
   // Estado da imagem amarrado ao ticket, derivado durante a renderização.
   const [estadoImagem, setEstadoImagem] = useState({ ticket: null, status: 'carregando' })
@@ -107,6 +108,24 @@ export default function SitePreview({
   }, [erroSelecionado, temCaptura, captura, larguraDisponivel])
 
   if (!temCaptura) {
+    /*
+      Duas ausencias diferentes, e dizer a mesma coisa nas duas seria mentira
+      numa delas.
+
+      A lista de problemas agora aparece ANTES da foto: ela fica pronta
+      primeiro, e segurar a tela mais um segundo e meio por uma imagem que o
+      painel nem mostra de inicio nao fazia sentido. Enquanto a analise
+      continua, a foto esta a caminho -- nao falhou.
+    */
+    if (aindaAnalisando) {
+      return (
+        <p className="p-4 text-sm leading-6 text-slate-600 dark:text-slate-400">
+          Preparando a foto desta pagina. A lista de problemas ao lado ja esta
+          completa; a imagem aparece aqui em instantes.
+        </p>
+      )
+    }
+
     return (
       <p className="p-4 text-sm leading-6 text-slate-600 dark:text-slate-400">
         A imagem desta pagina nao pode ser gerada. Isso acontece quando o site

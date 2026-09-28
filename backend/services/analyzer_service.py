@@ -62,7 +62,12 @@ ETAPAS = {
 }
 
 
-async def executar_analise_completa(url: str, ao_progredir=None, ticket_id: str = ""):
+async def executar_analise_completa(
+    url: str,
+    ao_progredir=None,
+    ticket_id: str = "",
+    ao_ter_relatorio=None,
+):
     """
     Analisa a acessibilidade de uma pagina.
 
@@ -343,13 +348,56 @@ async def executar_analise_completa(url: str, ao_progredir=None, ticket_id: str 
                 else:
                     log_motor("ATENCAO: Banco de dados inativo. O registro sera descartado.")
 
+                # ------------------------------------------------------------
+                # O relatorio esta pronto AQUI. A foto ainda nao -- e ela nao
+                # muda nem um item da lista.
+                #
+                # Segurar a resposta ate a foto ficar pronta custava de 1,1 a
+                # 1,6 segundo em cima do tempo que a pessoa espera olhando a
+                # tela, por uma imagem que ela nem esta vendo: o painel do site
+                # comeca fechado, de proposito.
+                #
+                # Entao o relatorio e publicado agora, a tela ja pode mostra-lo,
+                # e a foto continua sendo feita atras. Quem ligar o painel antes
+                # de ela terminar ve "preparando a foto", e nao um erro.
+                # ------------------------------------------------------------
+                relatorio_sem_foto = {
+                    "status": "sucesso",
+                    "url": url,
+                    "titulo": titulo_pagina,
+                    "total_erros": len(relatorio_limpo),
+                    "erros": relatorio_limpo,
+                    "captura": None,
+                }
+
+                vai_fotografar = bool(ticket_id and settings.captura_ativa)
+
+                if vai_fotografar:
+                    avisar("capturando_pagina")
+
+                # O relatorio e publicado DEPOIS do aviso de etapa, e a ordem
+                # nao e detalhe: os dois escrevem no mesmo lugar (o estado da
+                # tarefa), e quem escreve por ultimo e o que a tela le. Na
+                # primeira versao o aviso vinha depois e apagava o relatorio
+                # um instante apos ele ser publicado.
+                if ao_ter_relatorio is not None:
+                    try:
+                        ao_ter_relatorio(relatorio_sem_foto)
+                        log_motor(
+                            "Relatorio publicado antes da foto "
+                            f"({time.time() - tempo_inicio_total:.3f}s ate aqui)."
+                        )
+                    except Exception as erro:
+                        # Publicar cedo e um ganho de conforto. Se falhar, a
+                        # analise segue e o resultado sai inteiro no fim.
+                        log_motor(f"Nao consegui publicar o relatorio adiantado: {erro}")
+
                 # A captura acontece DEPOIS de tudo acima: o resultado da
                 # analise ja esta calculado e nao e mais influenciado por nada
                 # que a segunda passada faca com a pagina.
                 captura = None
 
-                if ticket_id and settings.captura_ativa:
-                    avisar("capturando_pagina")
+                if vai_fotografar:
                     captura = await capturar_pagina_marcada(
                         page, url, violation_data, ticket_id
                     )
