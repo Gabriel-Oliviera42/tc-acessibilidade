@@ -22,8 +22,11 @@ RUN useradd -m appuser
 
 COPY . .
 
-# Passa a propriedade da pasta do app e dos navegadores para o 'appuser'
-RUN chown -R appuser:appuser /app && \
+# Garante que a pasta de capturas exista com dono appuser na imagem: quando o
+# Docker Compose monta o volume compartilhado entre backend e worker em
+# producao, ele herda esse dono e evita erro de permissao ao salvar fotos.
+RUN mkdir -p /app/capturas && \
+    chown -R appuser:appuser /app && \
     chown -R appuser:appuser /playwright-browsers
 
 # Daqui pra baixo, o container roda com esse usuário seguro, resolvendo o aviso do Celery!

@@ -137,7 +137,7 @@ Os dois valores que não podem ficar vazios são `GEMINI_API_KEY` e `MONGO_URI`.
 ### Passo 3 — subir em produção
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml up -d --build
 ```
 
 O `--build` demora na primeira vez (baixa o Chromium do Playwright).
@@ -196,7 +196,7 @@ contra o servidor, está valendo.
 Se algo der errado em produção, volta para o modo de hoje com um comando:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml down
+docker compose -f docker-compose.prod.yml down
 docker compose up -d
 ```
 

@@ -1,57 +1,93 @@
 # =============================================================================
-# Configuração de PRODUÇÃO — servidor da faculdade.
+# Configuracao de PRODUCAO -- servidor da faculdade.
 #
 # COMO USAR
-#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#   docker compose -f docker-compose.prod.yml up -d --build
 #
-# Este arquivo não substitui o docker-compose.yml: ele é somado por cima,
-# trocando só o que precisa mudar. Assim o de desenvolvimento continua sendo a
-# fonte da estrutura (quais serviços existem, como se ligam), e aqui ficam
-# apenas as diferenças de produção — que é exatamente onde erro costuma nascer:
-# duas cópias que vão divergindo.
+# POR QUE ESTE ARQUIVO E AUTONOMO (E NAO UM OVERRIDE DO docker-compose.yml)
+# -------------------------------------------------------------------------
+# No Docker Compose, listas de `volumes:` sao SOMADAS entre arquivos `-f`.
+# Declarar `volumes: []` num override nao removia `./backend:/app` -- e remover
+# `./backend:/app` sem um volume dedicado quebraria o painel "Visual do site",
+# porque o worker grava a captura em `/app/capturas` e a API a serve dali.
 #
-# O QUE MUDA EM RELAÇÃO AO DESENVOLVIMENTO
-#
-#   1. O site é entregue montado, e não pelo servidor de desenvolvimento.
-#      Ver frontend/Dockerfile.prod.
-#
-#   2. O código deixa de ser espelhado de fora para dentro do container.
-#      No desenvolvimento, `./backend:/app` faz o container usar os arquivos da
-#      máquina, para salvar e ver o efeito na hora. Em produção isso significa
-#      que qualquer arquivo alterado na pasta muda o que está no ar, sem
-#      rebuild e sem registro. Aqui o container usa o que foi construído.
-#
-#   3. O backend para de recarregar sozinho (`--reload` sai).
+# Sendo autonomo, este arquivo funciona em qualquer versao do Docker Compose,
+# roda somente o codigo dentro das imagens construidas, e compartilha apenas o
+# volume `capturas_data` entre `backend` e `worker`.
 # =============================================================================
 
 services:
   backend:
-    # Sem o volume do desenvolvimento: o container roda o código da imagem.
-    volumes: []
-    environment:
-      - PYTHONUNBUFFERED=1
-      - REDIS_URL=redis://redis:6379/0
-      - ENVIRONMENT=production
-    # O `--reload` fica de fora: ele existe para recarregar ao salvar arquivo,
-    # e em produção só consome memória vigiando o disco.
+    build: ./backend
     command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
-
-  worker:
-    volumes: []
+    env_file:
+      - ./backend/.env
+    volumes:
+      - capturas_data:/app/capturas
     environment:
       - PYTHONUNBUFFERED=1
       - REDIS_URL=redis://redis:6379/0
       - ENVIRONMENT=production
+    restart: always
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5).status == 200 else 1)\""]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile.prod
-    # Sem volumes: os arquivos do site estão dentro da imagem.
-    volumes: []
+    depends_on:
+      - backend
+    restart: always
 
   nginx:
+    image: nginx:alpine
+    ports:
+      - "8081:80"
     volumes:
-      # Configuração própria de produção, com compressão e cabeçalhos de
-      # segurança. Ver nginx.prod.conf.
-      - ./nginx.prod.conf:/etc/nginx/conf.d/default.conf
+      - ./nginx.prod.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - frontend
+      - backend
+    restart: always
+
+  redis:
+    image: redis:alpine
+    restart: always
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  worker:
+    build: ./backend
+    command: celery -A celery_app worker --loglevel=info --concurrency=2
+    env_file:
+      - ./backend/.env
+    volumes:
+      - capturas_data:/app/capturas
+    environment:
+      - PYTHONUNBUFFERED=1
+      - REDIS_URL=redis://redis:6379/0
+      - ENVIRONMENT=production
+    restart: always
+    depends_on:
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    mem_limit: 2g
+    mem_reservation: 512m
+    shm_size: 512m
+
+volumes:
+  capturas_data:

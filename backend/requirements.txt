@@ -1,10 +1,18 @@
-fastapi
-uvicorn
-playwright
-axe-playwright-python
-google-genai  
-pydantic
-pymongo[srv]
+# Versoes fixadas a partir do `docker compose exec backend pip freeze`
+# coletado no servidor da faculdade (129.121.43.216) antes do deploy de
+# producao — preserva exatamente o conjunto de bibliotecas (especialmente
+# Playwright e AxeCore) que gerou os resultados publicados no TCC.
+fastapi==0.136.3
+starlette==1.2.0
+uvicorn==0.48.0
+playwright==1.60.0
+axe-playwright-python==0.1.7
+google-genai==2.7.0
+httpx==0.28.1
+pydantic==2.13.4
+pymongo==4.17.0
+dnspython==2.8.0
 tenacity==9.1.4
-celery
-redis
+celery==5.6.3
+kombu==5.6.2
+redis==8.0.0

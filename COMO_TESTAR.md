@@ -245,10 +245,11 @@ sem ele.
 ## Camada 3 — o modo de produção (o que vai para o servidor)
 
 Existe agora uma configuração separada para produção. Ela **não substitui** a de
-desenvolvimento: é somada por cima, trocando só o que precisa mudar.
+desenvolvimento: é um arquivo autônomo com os containers de produção e o volume
+compartilhado de capturas.
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml up -d --build
 ```
 
 O que muda: o site é entregue já montado e comprimido (em vez do servidor de

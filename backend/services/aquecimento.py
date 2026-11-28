@@ -19,7 +19,12 @@ async def _abrir_e_fechar() -> float:
     inicio = time.time()
 
     async with async_playwright() as p:
-        navegador = await p.chromium.launch()
+        # Mesmas flags do analisador: sem --no-sandbox e --disable-dev-shm-usage,
+        # o Chromium falha silenciosamente dentro de containers Linux.
+        navegador = await p.chromium.launch(
+            headless=True,
+            args=["--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage"],
+        )
         try:
             pagina = await navegador.new_page()
             await pagina.goto("about:blank")
