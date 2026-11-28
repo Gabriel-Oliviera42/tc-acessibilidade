@@ -356,6 +356,21 @@ async def auditar(endereco: str, tema: str = "claro") -> int:
                 (await axe.run(pagina)).response,
             )
 
+            # 1b. Janela de download do aplicativo para Windows
+            try:
+                await pagina.click('button:has-text("Baixar app")')
+                await pagina.wait_for_selector('#titulo-modal-aplicativo', timeout=5000)
+                await pagina.wait_for_timeout(300)
+                total_de_violacoes += relatar(
+                    "janela de download do aplicativo",
+                    (await axe.run(pagina)).response,
+                )
+                await pagina.keyboard.press("Escape")
+                await pagina.wait_for_timeout(300)
+            except Exception as erro:
+                print(f"  [aviso] Nao consegui auditar a janela de download do app: {erro}")
+                telas_nao_medidas.append("janela de download do app")
+
             # 2. Erro de validacao no campo, que substituiu o alert()
             await pagina.click('button[type="submit"]')
             await pagina.wait_for_timeout(600)

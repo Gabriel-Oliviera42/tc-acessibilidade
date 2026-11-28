@@ -23,3 +23,8 @@ htmlcov/
 # Lixos do sistema operacional
 .DS_Store
 Thumbs.db
+
+# Aplicativo para Windows: o que o desktop\montar_aplicativo.ps1 gera.
+# O .zip final vai para o GitHub Releases, nao para o repositorio (~150 MB).
+desktop/build/
+desktop/dist/

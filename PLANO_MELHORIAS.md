@@ -450,6 +450,82 @@ AxeCore separa as regras em duas famílias — violação de critério da norma,
 recomendação própria dele. Não mostrar nada parecia defeito da nossa tela.
 
 
+## Etapa 8 — Aplicativo para Windows
+
+**Pedido do dono do projeto (2026-10-20).** Um aplicativo que se baixa pelo site e
+roda a análise no computador da própria pessoa. Decisões dele:
+
+- o aplicativo **entra no TCC** (Material e Métodos, monografia e apresentação);
+- a **IA continua no servidor**: a chave do Gemini nunca vai dentro do aplicativo;
+- **analisar os próprios sites é o mais importante** — nas palavras dele, *"quero
+  que seja possível a pessoa testar os próprios sites"*;
+- o repositório continua público, e o download fica no GitHub.
+
+### 8.1 Por que um aplicativo, se já existe o site
+
+O site só alcança o que está publicado na internet — e recusa `localhost` de
+propósito (Etapa 1.1). Só que o público do AcessiLab são estudantes começando a
+fazer sites, e o site deles mora no próprio computador enquanto é construído:
+num `http://localhost:5500` do Live Server, ou num `index.html` aberto com dois
+cliques. Hoje, para analisar, a pessoa precisaria publicar antes. O aplicativo
+analisa antes de publicar, que é quando corrigir é mais barato.
+
+No aplicativo isso é seguro: o computador que abre a página é o da própria
+pessoa, e ela já consegue abrir esses endereços no navegador dela. O perigo da
+Etapa 1.1 era um visitante qualquer usar **o servidor da faculdade** para
+espiar a rede da faculdade — e o servidor continua recusando, exatamente como
+antes.
+
+### 8.2 Como
+
+O aplicativo é o mesmo AcessiLab, empacotado:
+
+- o backend roda no modo sem fila que o `rodar_local.ps1` já usa, e entrega
+  também a tela (o mesmo `frontend/dist` do servidor), tudo num endereço só;
+- uma janela própria (o motor do Edge que já vem no Windows) mostra essa tela;
+  fechar a janela fecha o programa;
+- o Chromium das análises vai dentro do pacote: a pessoa não instala nada;
+- `/chat` repassa a pergunta ao servidor do AcessiLab. Sem internet, só a IA
+  para; a análise continua.
+
+Tudo que muda de comportamento fica atrás de um único interruptor,
+`MODO_APLICATIVO`, que só o lançador do aplicativo liga:
+
+| No aplicativo | Por quê |
+|---|---|
+| aceita `localhost`, rede local e arquivos `.html` do computador | é o motivo de o aplicativo existir |
+| sem limite de uso | o processador é da própria pessoa |
+| `/chat` vai para o servidor | a chave da IA não sai do servidor |
+| só atende pedidos endereçados a `127.0.0.1` | impede que um site malicioso aberto no navegador da pessoa use o aplicativo dela |
+
+### 8.3 Risco
+
+- **Para o servidor: nenhum novo.** Com o interruptor desligado, o código faz o
+  que fazia. A única mudança visível lá é a mensagem de recusa de `localhost`,
+  que passa a indicar o aplicativo.
+- **Para os números do TCC: nenhum.** O analisador (timeout, `wait_until`,
+  recursos bloqueados, user-agent, regras) não muda. O aplicativo precisa usar
+  as mesmas versões de biblioteca do servidor — mais um motivo para o
+  `pip freeze` do item 0.1.
+- **Do pacote em si:** o Windows avisa ("O Windows protegeu o computador") ao
+  abrir um programa baixado sem assinatura digital paga. Funciona em "Mais
+  informações → Executar assim mesmo". A página de download precisa dizer isso.
+
+### 8.4 Como testar
+
+- testes automáticos novos para cada linha da tabela acima, e os antigos
+  continuando a passar — em especial os de SSRF, que provam que o servidor
+  continua recusando `localhost`;
+- abrir o `.exe` e analisar um site público, um `localhost` e um `.html` local;
+- **num computador sem nada instalado** (Windows Sandbox ou PC de outra pessoa):
+  é o único teste que prova que o pacote não depende do que existe nesta máquina.
+
+### 8.5 Como reverter
+
+O aplicativo é uma pasta nova (`desktop/`) e um interruptor desligado por
+padrão. Reverter é apagar a pasta; o servidor nunca liga o interruptor.
+
+
 ## Pendência registrada — o site não abre na rede da faculdade
 
 **Relatado pelo dono do projeto em 2026-09-02, adiado por decisão dele mesmo.** Não investigar
@@ -510,8 +586,16 @@ anteriores. A `main` continua intocada.
 | 7.6 | **feita** | painel dividido com barra arrastável, lados que fecham e abrem, marcações refeitas com holofote |
 | 7.7 | **feita** | ajustes depois do uso: painel mais alto, fecha arrastando, clique só na etiqueta, WCAG legível |
 | 7.8 | **feita** | rosto do assistente, marca com o pingo animado, checagem de movimento reduzido |
+| 8 | **feita, falta testar em PC limpo** | aplicativo para Windows: analisa `localhost` e `.html` locais, IA pelo servidor, `.zip` de 188 MB com autoteste — ver `desktop/LEIA-ME.md` |
 
 ### O que falta, e por quê
+
+**Etapa 8 — três pendências.** (1) Testar o `.zip` num Windows sem nada
+instalado (Área Restrita do Windows, passo a passo no `desktop/LEIA-ME.md`).
+(2) A página e o botão de download no site: é mudança visual, então espera o
+alinhamento com o dono do projeto. (3) Montar de novo depois do item 0.1,
+abaixo: hoje o aplicativo instala a versão mais nova de cada biblioteca, e
+precisa usar as do servidor.
 
 **0.1 — pinar o `requirements.txt`.** Depende de saber quais versões estão
 rodando no servidor, que é o conjunto comprovadamente funcional. Comando:

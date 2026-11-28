@@ -8,6 +8,7 @@ export default function UrlAnalyzerForm({
   compact = false,
   erroDeCampo = '',
   limparErroDeCampo,
+  ehAplicativo = false,
 }) {
   const idCampo = compact ? 'url-analise-compacta' : 'url-analise'
   const idErro = `${idCampo}-erro`
@@ -34,7 +35,11 @@ export default function UrlAnalyzerForm({
             setUrl(event.target.value)
             if (temErro) limparErroDeCampo?.()
           }}
-          placeholder="https://exemplo.com"
+          placeholder={
+            ehAplicativo
+              ? 'https://exemplo.com, http://localhost:5500 ou C:\\site\\index.html'
+              : 'https://exemplo.com'
+          }
           // Sem estes dois, quem usa leitor de tela ouve o campo sem saber que
           // ele esta com problema nem qual e o problema. O `alert()` que havia
           // aqui antes tambem nao resolvia: ele nem sequer aponta para o campo.

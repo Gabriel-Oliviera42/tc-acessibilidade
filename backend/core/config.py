@@ -76,6 +76,12 @@ class Settings:
     # Modo sem fila, apenas para desenvolvimento local sem Docker.
     executar_sem_fila: bool
 
+    # Aplicativo para Windows (Etapa 8). Ver o comentario em `settings`.
+    modo_aplicativo: bool
+    url_servidor_acessilab: str
+    pasta_site: str
+    pasta_capturas: str
+
     # Limites de tempo e reciclagem do worker (Etapa 2.1)
     task_soft_time_limit_s: int
     task_time_limit_s: int
@@ -121,7 +127,34 @@ settings = Settings(
     redis_url=_get_env("REDIS_URL", "redis://redis:6379/0"),
 
     # NUNCA ligar em produção. Ver o comentário em celery_app.py.
-    executar_sem_fila=_get_env_bool("EXECUTAR_SEM_FILA", False),
+    #
+    # O aplicativo liga sozinho: no computador da pessoa não existe Redis, e
+    # a análise roda dentro do próprio programa.
+    executar_sem_fila=(
+        _get_env_bool("EXECUTAR_SEM_FILA", False)
+        or _get_env_bool("MODO_APLICATIVO", False)
+    ),
+
+    # Ligado SOMENTE pelo lancador do aplicativo (desktop/acessilab.py), que
+    # roda no computador da propria pessoa. Libera localhost e arquivos locais,
+    # tira o limite de uso e manda o chat para o servidor.
+    #
+    # NUNCA ligar no servidor: ele voltaria a abrir a rede da faculdade para
+    # qualquer visitante. Ver PLANO_MELHORIAS.md, Etapa 8.
+    modo_aplicativo=_get_env_bool("MODO_APLICATIVO", False),
+
+    # Para onde o aplicativo manda as perguntas da IA. A chave do Gemini fica
+    # la, e nunca dentro do programa que as pessoas baixam.
+    url_servidor_acessilab=_get_env("URL_SERVIDOR_ACESSILAB", ""),
+
+    # A tela montada (`npm run build`), que o aplicativo entrega ele mesmo. No
+    # servidor quem entrega a tela e o Nginx, e isto fica vazio.
+    pasta_site=_get_env("PASTA_SITE", ""),
+
+    # Onde guardar as fotos das paginas. Vazio usa backend/capturas. O
+    # aplicativo aponta para a pasta do usuario, porque a pasta do programa
+    # pode nao aceitar escrita.
+    pasta_capturas=_get_env("PASTA_CAPTURAS", ""),
 
     # O timeout de 45s cobre só o carregamento da página. Estes limites cobrem
     # a tarefa inteira — incluindo AxeCore e montagem do relatório, que hoje

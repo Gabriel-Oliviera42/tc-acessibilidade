@@ -106,7 +106,9 @@ async def executar_analise_completa(
     # ele estiver lento, ou se o dominio nao existir e a resposta vier por
     # tentativa e erro, sao segundos -- antes de o navegador sequer abrir.
     t_dns = time.time()
-    validacao = await asyncio.to_thread(validar_url_para_analise, url)
+    validacao = await asyncio.to_thread(
+        validar_url_para_analise, url, modo_aplicativo=settings.modo_aplicativo
+    )
     t_dns = time.time() - t_dns
 
     if not validacao.permitido:
@@ -162,7 +164,9 @@ async def executar_analise_completa(
                     # Cada navegacao nova e revalidada aqui, antes de sair o pedido.
                     if requisicao.is_navigation_request():
                         checagem = await asyncio.to_thread(
-                            validar_url_para_analise, requisicao.url
+                            validar_url_para_analise,
+                            requisicao.url,
+                            modo_aplicativo=settings.modo_aplicativo,
                         )
 
                         if not checagem.permitido:
@@ -226,7 +230,11 @@ async def executar_analise_completa(
 
                 # Ultima linha de defesa: mesmo com tudo acima, confere onde a
                 # pagina realmente parou depois da cadeia de redirecionamentos.
-                checagem_final = await asyncio.to_thread(validar_url_para_analise, page.url)
+                checagem_final = await asyncio.to_thread(
+                    validar_url_para_analise,
+                    page.url,
+                    modo_aplicativo=settings.modo_aplicativo,
+                )
 
                 if not checagem_final.permitido:
                     log_motor(f"ABORTADO: URL final e interna ({page.url}).")

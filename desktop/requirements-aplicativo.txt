@@ -1,0 +1,13 @@
+# Bibliotecas para montar o aplicativo para Windows.
+#
+# As do backend vem do proprio requirements.txt dele: o aplicativo precisa
+# analisar com as MESMAS versoes do servidor, senao a contagem de violacoes
+# pode sair diferente dos numeros publicados no TCC (ver PLANO_MELHORIAS.md,
+# aviso no topo e Etapa 8).
+-r ../backend/requirements.txt
+
+# A janela propria do aplicativo (usa o motor do Edge que vem no Windows).
+pywebview==6.2.1
+
+# Junta Python, bibliotecas e o codigo num programa que roda sem instalar nada.
+pyinstaller==6.22.3

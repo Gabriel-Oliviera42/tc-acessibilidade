@@ -8,8 +8,10 @@ import IssueList from './components/IssueList'
 import ProjectFooter from './components/ProjectFooter'
 import UrlAnalyzerForm from './components/UrlAnalyzerForm'
 import { useTema } from './useTema'
+import { tratarEndereco } from './endereco'
 import SitePreview from './components/SitePreview'
 import PainelDividido from './components/PainelDividido'
+import ModalAplicativo from './components/ModalAplicativo'
 import { CheckCircle2, ListChecks, WandSparkles } from 'lucide-react'
 
 // Quanto tempo, no maximo, vale a pena continuar perguntando "ja acabou?".
@@ -99,8 +101,11 @@ function App() {
   // Quando a analise comecou, para a faixa de status poder contar os
   // segundos. `null` quer dizer que nao ha analise em andamento.
   const [analiseComecouEm, setAnaliseComecouEm] = useState(null)
-  const [avisoInterface, setAvisoInterface] = useState('')
   const [erroDeCampo, setErroDeCampo] = useState('')
+  const [modalAppAberto, setModalAppAberto] = useState(false)
+  const [ehAplicativo, setEhAplicativo] = useState(
+    () => typeof window !== 'undefined' && Boolean(window.pywebview)
+  )
   const [ticketAtual, setTicketAtual] = useState(null)
   // Chave do problema em foco, compartilhada entre a lista e a foto: e ela que
   // liga os dois sentidos (clicar no erro destaca o retangulo, e vice-versa).
@@ -114,6 +119,7 @@ function App() {
   const [chatCarregando, setChatCarregando] = useState(false)
 
   const chatFimRef = useRef(null)
+  const botaoAppRef = useRef(null)
 
   // Guarda o cancelador da analise em andamento, para que uma analise nova
   // possa interromper a anterior.
@@ -129,15 +135,31 @@ function App() {
     return () => cancelarAnaliseRef.current?.abort()
   }, [])
 
+  // Descobre se esta tela esta rodando dentro do aplicativo para Windows.
+  // Dentro dele, esconder "Baixar app" evita oferecer download do proprio
+  // programa, e o texto inicial passa a mencionar localhost e arquivos .html.
   useEffect(() => {
-    if (!avisoInterface) return
+    let ativo = true
+    const aoPronto = () => {
+      if (ativo) setEhAplicativo(true)
+    }
 
-    const timer = window.setTimeout(() => {
-      setAvisoInterface('')
-    }, 4000)
+    window.addEventListener('pywebviewready', aoPronto)
 
-    return () => window.clearTimeout(timer)
-  }, [avisoInterface])
+    axios
+      .get('/health', { timeout: 3000 })
+      .then((res) => {
+        if (ativo && res.data?.ambiente === 'aplicativo') {
+          setEhAplicativo(true)
+        }
+      })
+      .catch(() => {})
+
+    return () => {
+      ativo = false
+      window.removeEventListener('pywebviewready', aoPronto)
+    }
+  }, [])
 
   const contagem = {
     critical: resultado?.erros?.filter(e => e.impacto === 'critical').length || 0,
@@ -166,10 +188,6 @@ function App() {
     (resultado?.captura?.marcas || []).map((marca) => marca.chave)
   )
 
-  const mostrarRecursoFuturo = (recurso) => {
-    setAvisoInterface(`${recurso} sera adicionado em uma etapa futura.`)
-  }
-
   const analisarSite = async () => {
     // Antes aqui havia um alert() do navegador. Ele interrompe a pessoa, nao
     // aponta para o campo com problema e some sem deixar rastro -- justamente
@@ -183,9 +201,8 @@ function App() {
 
     setErroDeCampo('')
 
-    let urlTratada = url.trim()
-    if (!urlTratada.startsWith('http://') && !urlTratada.startsWith('https://')) {
-      urlTratada = 'https://' + urlTratada
+    const urlTratada = tratarEndereco(url)
+    if (urlTratada !== url.trim()) {
       setUrl(urlTratada)
     }
 
@@ -384,13 +401,13 @@ function App() {
         Pular para o conteudo
       </a>
 
-      <AppHeader onSoon={mostrarRecursoFuturo} escuro={escuro} alternarTema={alternarTema} />
-
-      {avisoInterface && (
-        <div className="fixed left-1/2 top-20 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3 text-sm font-medium text-slate-700 dark:text-slate-300 shadow-lg">
-          {avisoInterface}
-        </div>
-      )}
+      <AppHeader
+        aoAbrirAplicativo={() => setModalAppAberto(true)}
+        botaoAplicativoRef={botaoAppRef}
+        mostrarBotaoAplicativo={!ehAplicativo}
+        escuro={escuro}
+        alternarTema={alternarTema}
+      />
 
       {telaInicial ? (
         <>
@@ -400,8 +417,9 @@ function App() {
                 Teste a acessibilidade do seu site
               </h1>
               <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-slate-600 dark:text-slate-400">
-                Informe uma URL publica para receber um relatorio organizado, entender o que precisa
-                de atencao e pedir ajuda da IA para corrigir os pontos encontrados.
+                {ehAplicativo
+                  ? 'Informe uma URL publica, um endereco localhost ou o caminho de um arquivo .html do seu computador para gerar um relatorio organizado e pedir ajuda da IA.'
+                  : 'Informe uma URL publica para receber um relatorio organizado, entender o que precisa de atencao e pedir ajuda da IA para corrigir os pontos encontrados.'}
               </p>
 
               <div className="mt-8">
@@ -412,6 +430,7 @@ function App() {
                   carregando={carregando}
                   erroDeCampo={erroDeCampo}
                   limparErroDeCampo={() => setErroDeCampo('')}
+                  ehAplicativo={ehAplicativo}
                 />
               </div>
 
@@ -457,6 +476,7 @@ function App() {
                 compact
                 erroDeCampo={erroDeCampo}
                 limparErroDeCampo={() => setErroDeCampo('')}
+                ehAplicativo={ehAplicativo}
               />
             </section>
 
@@ -557,6 +577,14 @@ function App() {
         chatCarregando={chatCarregando}
         chatFimRef={chatFimRef}
       />
+
+      {!ehAplicativo && (
+        <ModalAplicativo
+          aberto={modalAppAberto}
+          aoFechar={() => setModalAppAberto(false)}
+          botaoRetornoRef={botaoAppRef}
+        />
+      )}
     </div>
   )
 }

@@ -2,20 +2,25 @@ import asyncio
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from celery.result import AsyncResult
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from core.config import settings
 from core.logging_config import get_logger, setup_logging
 from core.rate_limit import LimitadorDeUso, identificar_cliente
+from core.url_guard import normalizar_endereco_local
 from celery_app import celery_app
 from database import banco_esta_respondendo
 from services.captura_service import caminho_da_captura
 from services.ai_service import gerar_resposta_chat
+from services.ia_remota import repassar_pergunta
 from tasks import tarefa_analisar_site
 
 
@@ -50,6 +55,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+if settings.modo_aplicativo:
+    # No aplicativo, a API escuta so em 127.0.0.1 -- mas o navegador comum da
+    # pessoa tambem alcanca 127.0.0.1. Um site malicioso aberto nele poderia
+    # tentar usar o aplicativo por um nome de dominio que aponta para ca (o
+    # truque se chama "DNS rebinding"). Aceitar so pedidos enderecados a
+    # 127.0.0.1 ou localhost fecha essa porta.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
 
 
@@ -92,7 +105,14 @@ def checar_limite(request: Request, limitador: LimitadorDeUso, acao: str):
 
     Devolve None quando o pedido pode seguir, ou uma resposta HTTP 429 pronta
     quando o visitante passou do limite.
+
+    No aplicativo nao ha limite: o processador e o da propria pessoa, e quem
+    corrige o proprio site analisa muitas vezes seguidas. O limite do chat
+    continua existindo -- no servidor, que e para onde a pergunta vai.
     """
+    if settings.modo_aplicativo:
+        return None
+
     identificador = identificar_cliente(request)
     veredito = limitador.verificar(identificador)
 
@@ -154,7 +174,26 @@ def resposta_status(
 
 @app.get("/")
 def home():
+    # No aplicativo nao ha Nginx: a propria API entrega a tela, e "/" e ela.
+    if settings.modo_aplicativo and settings.pasta_site:
+        return FileResponse(
+            Path(settings.pasta_site) / "index.html",
+            # A tela muda a cada versao do aplicativo; os arquivos de /assets
+            # tem o conteudo no nome e podem ficar guardados.
+            headers={"Cache-Control": "no-cache"},
+        )
+
     return {"status": "API online, com fila de processamento ativa."}
+
+
+@app.get("/favicon.svg")
+def favicon_aplicativo():
+    if settings.modo_aplicativo and settings.pasta_site:
+        icone = Path(settings.pasta_site) / "favicon.svg"
+        if icone.is_file():
+            return FileResponse(icone, media_type="image/svg+xml")
+
+    return JSONResponse(status_code=404, content={"mensagem": "Nao encontrado."})
 
 
 @app.get("/health")
@@ -175,7 +214,12 @@ def health():
     componentes = {}
 
     # ---- Fila (Redis) -----------------------------------------------------
-    if settings.executar_sem_fila:
+    if settings.modo_aplicativo:
+        componentes["fila"] = {
+            "ok": True,
+            "detalhe": "aplicativo: a analise roda neste computador",
+        }
+    elif settings.executar_sem_fila:
         componentes["fila"] = {
             "ok": True,
             "detalhe": "modo sem fila (desenvolvimento local)",
@@ -200,11 +244,19 @@ def health():
     }
 
     # ---- IA ---------------------------------------------------------------
-    componentes["ia"] = {
-        "ok": bool(settings.gemini_api_key),
-        "detalhe": "chave configurada" if settings.gemini_api_key else "sem chave",
-        "essencial": False,
-    }
+    if settings.modo_aplicativo:
+        # A chave nao existe aqui, de proposito: a pergunta vai ao servidor.
+        componentes["ia"] = {
+            "ok": bool(settings.url_servidor_acessilab),
+            "detalhe": "pelo servidor do AcessiLab",
+            "essencial": False,
+        }
+    else:
+        componentes["ia"] = {
+            "ok": bool(settings.gemini_api_key),
+            "detalhe": "chave configurada" if settings.gemini_api_key else "sem chave",
+            "essencial": False,
+        }
 
     # ---- Trabalhadores ----------------------------------------------------
     if settings.executar_sem_fila:
@@ -230,7 +282,7 @@ def health():
     return {
         "status": "ok" if pode_analisar else "degradado",
         "pode_analisar": pode_analisar,
-        "ambiente": settings.environment,
+        "ambiente": "aplicativo" if settings.modo_aplicativo else settings.environment,
         "componentes": componentes,
     }
 
@@ -240,6 +292,10 @@ async def chat_ia(req: MensagemChat, request: Request):
     recusa = checar_limite(request, limitador_chat, "perguntas ao assistente")
     if recusa is not None:
         return recusa
+
+    if settings.modo_aplicativo:
+        codigo, corpo = await repassar_pergunta(req.mensagem)
+        return JSONResponse(status_code=codigo, content=corpo)
 
     resposta = await gerar_resposta_chat(req.mensagem)
     return {"resposta": resposta}
@@ -288,6 +344,14 @@ async def solicitar_analise(req: AnaliseRequest, request: Request):
     # deixar a analise correr atras.
     ticket_id = str(uuid.uuid4())
 
+    url = req.url
+
+    if settings.modo_aplicativo:
+        # "C:\Users\aluno\site\index.html" vira file:///C:/Users/...
+        # Feito aqui, e nao no analisador, para o relatorio ja mostrar o
+        # endereco que de fato foi aberto.
+        url = normalizar_endereco_local(url)
+
     try:
         if settings.executar_sem_fila:
             # ----------------------------------------------------------------
@@ -308,7 +372,7 @@ async def solicitar_analise(req: AnaliseRequest, request: Request):
             # Chromium dentro do processo da API.
             _executor_local.submit(
                 tarefa_analisar_site.apply_async,
-                args=[req.url],
+                args=[url],
                 task_id=ticket_id,
             )
         else:
@@ -322,7 +386,7 @@ async def solicitar_analise(req: AnaliseRequest, request: Request):
             # inteira congela junto, em vez de so este pedido falhar.
             await asyncio.to_thread(
                 tarefa_analisar_site.apply_async,
-                args=[req.url],
+                args=[url],
                 task_id=ticket_id,
             )
     except Exception as erro:
@@ -460,4 +524,22 @@ async def checar_status_analise(ticket_id: str):
         codigo_status="estado_desconhecido",
         mensagem="A analise esta em um estado inesperado. Aguarde alguns instantes.",
         etapa="desconhecido",
+    )
+
+
+# ---------------------------------------------------------------------------
+# A tela, no aplicativo
+#
+# No servidor, quem entrega a tela e o Nginx (nginx.conf), e isto nao roda. No
+# aplicativo nao ha Nginx: a API entrega os arquivos de `npm run build` ela
+# mesma, e a tela fala com /analisar e /chat no mesmo endereco -- exatamente
+# como no servidor, sem a tela precisar saber em qual dos dois esta.
+#
+# Montado por ultimo de proposito: as rotas da API acima tem preferencia.
+# ---------------------------------------------------------------------------
+if settings.modo_aplicativo and settings.pasta_site:
+    app.mount(
+        "/assets",
+        StaticFiles(directory=Path(settings.pasta_site) / "assets"),
+        name="assets",
     )

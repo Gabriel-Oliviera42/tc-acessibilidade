@@ -220,8 +220,6 @@ def test_permite_portas_altas_usadas_por_sites(porta):
         "exemplo.com",
         "www.exemplo.com",
         "ftp://arquivos.exemplo.com",
-        "file:///etc/passwd",
-        "file://C:/Windows/System32/drivers/etc/hosts",
         "javascript:alert(1)",
         "data:text/html,<h1>oi</h1>",
         "gopher://exemplo.com:70/",
@@ -234,6 +232,22 @@ def test_recusa_esquema_que_nao_seja_http(url):
 
     assert resultado.permitido is False
     assert resultado.codigo == "url_sem_protocolo"
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["file:///etc/passwd", "file://C:/Windows/System32/drivers/etc/hosts"],
+)
+def test_recusa_arquivo_local(url):
+    """
+    `file://` e o caminho classico para ler arquivo do servidor. Continua
+    recusado; desde a Etapa 8 com codigo proprio, porque a mensagem agora
+    aponta o aplicativo -- onde analisar um arquivo local e o objetivo.
+    """
+    resultado = validar_url_para_analise(url, resolver=PUBLICO)
+
+    assert resultado.permitido is False
+    assert resultado.codigo == "arquivo_local"
 
 
 @pytest.mark.parametrize("url", ["https://", "http://"])

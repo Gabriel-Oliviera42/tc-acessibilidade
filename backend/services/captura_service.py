@@ -54,7 +54,14 @@ logger = get_logger("Captura")
 
 # Fica dentro de backend/, que o Docker Compose monta tanto no container da API
 # quanto no do worker -- e assim o worker escreve e a API consegue servir.
-PASTA_CAPTURAS = Path(__file__).resolve().parent.parent / "capturas"
+#
+# O aplicativo troca por uma pasta do usuario: a pasta do programa pode nao
+# aceitar escrita (ver PASTA_CAPTURAS em core/config.py).
+PASTA_CAPTURAS = (
+    Path(settings.pasta_capturas)
+    if settings.pasta_capturas
+    else Path(__file__).resolve().parent.parent / "capturas"
+)
 
 
 def caminho_da_captura(ticket_id: str) -> Path:
@@ -186,7 +193,9 @@ async def capturar_pagina_marcada(page, url: str, violacoes: list, ticket_id: st
 
             if requisicao.is_navigation_request():
                 checagem = await asyncio.to_thread(
-                    validar_url_para_analise, requisicao.url
+                    validar_url_para_analise,
+                    requisicao.url,
+                    modo_aplicativo=settings.modo_aplicativo,
                 )
 
                 if not checagem.permitido:

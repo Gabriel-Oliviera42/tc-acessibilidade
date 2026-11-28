@@ -18,18 +18,43 @@ O MODULO E DE PROPOSITO INDEPENDENTE
 ------------------------------------
 Nao importa nada do projeto: so biblioteca padrao. Isso o torna facil de
 testar, facil de ler e facil de remover se algum dia atrapalhar.
+
+E O APLICATIVO?
+---------------
+No aplicativo para Windows (Etapa 8) a conta muda de lado: quem abre a pagina
+e o computador da propria pessoa, e analisar o site que ela esta construindo
+-- em localhost, ou num index.html aberto com dois cliques -- e justamente o
+motivo de o aplicativo existir. Por isso `validar_url_para_analise` recebe
+`modo_aplicativo`, que so o aplicativo liga. Desligado, tudo abaixo continua
+valendo como antes.
 """
 
 import ipaddress
+import re
 import socket
 import urllib.parse
+import urllib.request
 from dataclasses import dataclass
+from pathlib import Path
 from typing import List, Optional
 
 
 # Esquemas aceitos. Qualquer outro (file, javascript, data, ftp, gopher...) e
 # recusado -- varios deles sao vetores classicos de leitura de arquivo local.
 ESQUEMAS_PERMITIDOS = ("http", "https")
+
+# No aplicativo, ler um arquivo local e o pedido, e nao o ataque: a pessoa
+# esta mostrando a propria pagina para o AcessiLab.
+EXTENSOES_DE_PAGINA = (".html", ".htm", ".xhtml")
+
+# "C:\..." ou "C:/...", que e como o Explorer mostra um arquivo.
+_CAMINHO_DO_WINDOWS = re.compile(r"^[a-zA-Z]:[\\/]")
+
+# Dita ao usuario quando o servidor recusa algo que so o aplicativo alcanca.
+MENSAGEM_USE_O_APLICATIVO = (
+    "Para analisar um site que ainda esta no seu computador, "
+    "use o aplicativo do AcessiLab."
+)
 
 # Portas abaixo de 1024 costumam ser servicos de infraestrutura, nao sites.
 # Liberar 80 e 443 cobre a web publica; o resto do intervalo baixo (SSH em 22,
@@ -99,6 +124,111 @@ def endereco_e_interno(ip_texto: str) -> bool:
     )
 
 
+def endereco_e_desta_pessoa(ip_texto: str) -> bool:
+    """
+    Diz se um IP e o proprio computador ou a rede da casa/escola de quem usa.
+
+    So tem sentido no aplicativo, onde "o proprio computador" e o da pessoa.
+    Faixas que nao sao de site nenhum (metadados de nuvem, multicast, 0.0.0.0)
+    continuam fora mesmo la.
+    """
+    try:
+        ip = _normalizar_ip(ipaddress.ip_address(ip_texto))
+    except ValueError:
+        return False
+
+    if ip.is_loopback:
+        return True
+
+    if ip.is_link_local or ip.is_multicast or ip.is_unspecified or ip.is_reserved:
+        return False
+
+    return ip.is_private
+
+
+def parece_caminho_de_arquivo(texto: str) -> bool:
+    """Diz se o texto e um caminho do Windows, com ou sem as aspas do Explorer."""
+    return bool(_CAMINHO_DO_WINDOWS.match(texto.strip().strip('"')))
+
+
+def normalizar_endereco_local(texto: str) -> str:
+    """
+    Transforma o caminho que a pessoa colou num endereco que o navegador abre.
+
+    Os jeitos reais de quem esta comecando:
+      - C:\\Users\\aluno\\site\\index.html    (barra do Explorer)
+      - "C:\\Users\\aluno\\site\\index.html"  ("Copiar como caminho" poe aspas)
+      - C:\\Users\\aluno\\site               (a pasta: vale o index.html dela)
+
+    Qualquer outra coisa -- inclusive um endereco http -- volta como veio. So o
+    aplicativo chama isto; o servidor recusa caminho de arquivo.
+    """
+    limpo = texto.strip()
+
+    if not parece_caminho_de_arquivo(limpo):
+        return limpo
+
+    caminho = Path(limpo.strip('"'))
+
+    if caminho.is_dir():
+        for nome in ("index.html", "index.htm"):
+            if (caminho / nome).is_file():
+                caminho = caminho / nome
+                break
+
+    try:
+        return caminho.resolve().as_uri()
+    except ValueError:
+        # Caminho que nem o Windows aceita. A validacao recusa com mensagem.
+        return limpo
+
+
+def _validar_arquivo_local(partes) -> ResultadoValidacao:
+    """Confere um file:// no aplicativo: tem de ser uma pagina que existe aqui."""
+    # file://outra-maquina/... e um compartilhamento de rede, nao um arquivo
+    # deste computador.
+    if partes.netloc and partes.netloc.lower() != "localhost":
+        return ResultadoValidacao(
+            permitido=False,
+            codigo="arquivo_nao_encontrado",
+            mensagem="Informe um arquivo que esteja neste computador.",
+        )
+
+    caminho = Path(urllib.request.url2pathname(partes.path))
+
+    if caminho.is_dir():
+        return ResultadoValidacao(
+            permitido=False,
+            codigo="arquivo_nao_encontrado",
+            mensagem=(
+                "Essa pasta nao tem um index.html. "
+                "Informe o arquivo .html da pagina que voce quer analisar."
+            ),
+        )
+
+    if not caminho.is_file():
+        return ResultadoValidacao(
+            permitido=False,
+            codigo="arquivo_nao_encontrado",
+            mensagem=(
+                "Nao encontramos esse arquivo no seu computador. "
+                "Confira se o caminho esta certo."
+            ),
+        )
+
+    if caminho.suffix.lower() not in EXTENSOES_DE_PAGINA:
+        return ResultadoValidacao(
+            permitido=False,
+            codigo="arquivo_nao_e_pagina",
+            mensagem=(
+                "O AcessiLab analisa paginas da web: arquivos .html ou .htm. "
+                "Informe o arquivo da pagina."
+            ),
+        )
+
+    return ResultadoValidacao(permitido=True)
+
+
 def _resolver(hostname: str) -> List[str]:
     """
     Descobre todos os IPs de um nome, IPv4 e IPv6.
@@ -110,18 +240,38 @@ def _resolver(hostname: str) -> List[str]:
     return sorted({info[4][0] for info in infos})
 
 
-def validar_url_para_analise(url: str, resolver=_resolver) -> ResultadoValidacao:
+def validar_url_para_analise(
+    url: str,
+    resolver=_resolver,
+    modo_aplicativo: bool = False,
+) -> ResultadoValidacao:
     """
     Confere se uma URL pode ser aberta pelo navegador do servidor.
 
     O parametro `resolver` existe apenas para os testes conseguirem simular
     respostas de DNS sem depender de rede. Em producao usa o padrao.
+
+    `modo_aplicativo` so e ligado pelo aplicativo para Windows, onde o
+    navegador que abre a pagina e o do computador da propria pessoa. Ali
+    passam tambem o proprio computador, a rede local e arquivos .html.
     """
     if not isinstance(url, str) or not url.strip():
         return ResultadoValidacao(
             permitido=False,
             codigo="url_sem_protocolo",
             mensagem="A URL precisa comecar com http:// ou https://.",
+        )
+
+    # Antes do urlparse: ele leria "C:\site\index.html" como um esquema "c" e
+    # a pessoa receberia "precisa comecar com http://", que nao ajuda.
+    if parece_caminho_de_arquivo(url):
+        return ResultadoValidacao(
+            permitido=False,
+            codigo="arquivo_local",
+            mensagem=(
+                "Esse e o endereco de um arquivo do seu computador, que o "
+                "servidor nao alcanca. " + MENSAGEM_USE_O_APLICATIVO
+            ),
         )
 
     try:
@@ -131,6 +281,19 @@ def validar_url_para_analise(url: str, resolver=_resolver) -> ResultadoValidacao
             permitido=False,
             codigo="url_incompleta",
             mensagem="A URL parece estar incompleta. Confira o endereco e tente novamente.",
+        )
+
+    if partes.scheme == "file":
+        if modo_aplicativo:
+            return _validar_arquivo_local(partes)
+
+        return ResultadoValidacao(
+            permitido=False,
+            codigo="arquivo_local",
+            mensagem=(
+                "Esse e o endereco de um arquivo do seu computador, que o "
+                "servidor nao alcanca. " + MENSAGEM_USE_O_APLICATIVO
+            ),
         )
 
     if partes.scheme not in ESQUEMAS_PERMITIDOS:
@@ -212,16 +375,35 @@ def validar_url_para_analise(url: str, resolver=_resolver) -> ResultadoValidacao
         )
 
     for endereco in enderecos:
-        if endereco_e_interno(endereco):
+        if not endereco_e_interno(endereco):
+            continue
+
+        if modo_aplicativo and endereco_e_desta_pessoa(endereco):
+            continue
+
+        if modo_aplicativo:
+            # Sobrou o que nao e site de ninguem: 0.0.0.0, multicast,
+            # metadados de nuvem.
             return ResultadoValidacao(
                 permitido=False,
                 codigo="url_bloqueada",
                 mensagem=(
-                    "So e possivel analisar sites publicos da internet. "
-                    "Enderecos de rede interna nao podem ser analisados."
+                    "Esse endereco nao e de um site. Se o seu servidor mostrou "
+                    "0.0.0.0, use http://localhost no lugar, com a mesma porta."
                 ),
                 enderecos_resolvidos=tuple(enderecos),
             )
+
+        return ResultadoValidacao(
+            permitido=False,
+            codigo="url_bloqueada",
+            mensagem=(
+                "So e possivel analisar sites publicos da internet. "
+                "Enderecos de rede interna nao podem ser analisados. "
+                + MENSAGEM_USE_O_APLICATIVO
+            ),
+            enderecos_resolvidos=tuple(enderecos),
+        )
 
     return ResultadoValidacao(
         permitido=True,

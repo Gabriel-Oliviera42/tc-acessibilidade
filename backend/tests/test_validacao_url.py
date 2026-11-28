@@ -37,7 +37,6 @@ def analisar(url: str) -> dict:
         "exemplo.com",
         "www.exemplo.com",
         "ftp://arquivos.exemplo.com",
-        "file:///etc/passwd",
         "javascript:alert(1)",
         "data:text/html,<h1>oi</h1>",
         "",
@@ -55,6 +54,17 @@ def test_recusa_url_sem_protocolo_http_ou_https(url):
 
     assert resultado["status"] == "erro"
     assert resultado["codigo_erro"] == "url_sem_protocolo"
+
+
+def test_recusa_arquivo_local_antes_de_abrir_o_navegador():
+    """
+    `file://` saiu da lista acima na Etapa 8 so porque ganhou codigo proprio
+    (a mensagem aponta o aplicativo). Continua sem chegar perto do navegador.
+    """
+    resultado = analisar("file:///etc/passwd")
+
+    assert resultado["status"] == "erro"
+    assert resultado["codigo_erro"] == "arquivo_local"
 
 
 # ---------------------------------------------------------------------------
